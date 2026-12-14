@@ -1,0 +1,16 @@
+{
+  "item.otcplus.seat_marker": "座位铭牌",
+  "item.otcplus.seat_marker.tip.use": "手持右键其他模组的椅子：登记为餐厅座位",
+  "item.otcplus.seat_marker.tip.rotate": "再次右键：旋转座位朝向",
+  "item.otcplus.seat_marker.tip.clear": "潜行右键：取消登记",
+
+  "otcplus.seat.registered": "已登记 %s 为餐厅座位",
+  "otcplus.seat.removed": "已取消 %s 的座位登记",
+  "otcplus.seat.not_a_seat": "%s 不能作为座位",
+  "otcplus.seat.already_seat": "%s 本身就能当座位，无需登记",
+  "otcplus.seat.facing": "座位朝向：%s",
+  "otcplus.seat.dir.north": "北",
+  "otcplus.seat.dir.east": "东",
+  "otcplus.seat.dir.south": "南",
+  "otcplus.seat.dir.west": "西"
+}

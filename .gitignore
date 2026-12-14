@@ -1,0 +1,31 @@
+# ---- Gradle / build output ----
+build/
+.gradle/
+.gradle_repo/
+gradle-app.setting
+.gradletasknamecache
+!gradle/wrapper/gradle-wrapper.jar
+
+# ---- Third-party mod jars ----
+# These are dependencies, not part of this project. Redistributing them is not allowed,
+# so they are never committed. See README for how to supply them locally.
+**/libs/*.jar
+
+# ---- Local release archive ----
+releases/
+
+# ---- IDE / OS ----
+.idea/
+*.iml
+.eclipse/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+
+# ---- Runtime ----
+run/
+run-*/
+logs/
+crash-reports/

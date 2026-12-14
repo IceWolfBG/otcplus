@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.icewolf.otcplus.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "OrderNpcManagerSeatMixin",
+    "OrderMachineSeatMixin",
+    "TakeoutBagSeatMixin",
+    "SeatEntityFollowMixin",
+    "ModCommandsSeatMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

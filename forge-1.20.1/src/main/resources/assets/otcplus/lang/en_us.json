@@ -1,0 +1,16 @@
+{
+  "item.otcplus.seat_marker": "Seat Tag",
+  "item.otcplus.seat_marker.tip.use": "Right-click a chair from another mod to tag it as a restaurant seat",
+  "item.otcplus.seat_marker.tip.rotate": "Right-click again to rotate the seat direction",
+  "item.otcplus.seat_marker.tip.clear": "Sneak + right-click to clear the tag",
+
+  "otcplus.seat.registered": "Tagged %s as a restaurant seat",
+  "otcplus.seat.removed": "Cleared the seat tag on %s",
+  "otcplus.seat.not_a_seat": "%s cannot be used as a seat",
+  "otcplus.seat.already_seat": "%s is already usable as a seat",
+  "otcplus.seat.facing": "Seat direction: %s",
+  "otcplus.seat.dir.north": "North",
+  "otcplus.seat.dir.east": "East",
+  "otcplus.seat.dir.south": "South",
+  "otcplus.seat.dir.west": "West"
+}

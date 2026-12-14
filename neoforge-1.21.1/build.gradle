@@ -1,0 +1,75 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.gradle.userdev' version '7.0.149'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+
+    // Order To Cook 1.3.6 (NeoForge 1.21.1 production jar, official mappings)
+    compileOnly files('libs/ordertocook.jar')
+    // OTC block entities extend GeoBlockEntity, so GeckoLib is needed to resolve the supertype
+    compileOnly files('libs/geckolib.jar')
+    // Optional: Sable sub-level coordinates. Every call site is guarded at runtime by
+    // ModList.isLoaded("sable"), so the mod still runs when Sable is absent.
+    compileOnly files('libs/sable.jar')
+    // Sable ships its companion math/API classes as a nested jar; needed to compile against Pose3dc.
+    compileOnly files('libs/sable-companion.jar')
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xmaxerrs', '2000']
+    options.debugOptions.debugLevel = 'lines,source'
+}
+
+def replaceProperties = [
+        minecraft_version: minecraft_version,
+        neo_version      : neo_version,
+        mod_id           : mod_id,
+        mod_name         : mod_name,
+        mod_license      : mod_license,
+        mod_version      : mod_version,
+        mod_authors      : mod_authors,
+        mod_description  : mod_description,
+]
+
+tasks.named('processResources', ProcessResources) {
+    inputs.properties replaceProperties
+    filteringCharset = 'UTF-8'
+
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+
+    // Ship the project license inside the jar, next to the mod metadata.
+    from('LICENSE') { into 'META-INF' }
+}
+
+tasks.withType(Jar).configureEach {
+    archiveFileName = "${mod_id}-${minecraft_version}-neoforge-${mod_version}.jar"
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : "${version}",
+                'Implementation-Vendor'   : mod_authors,
+                'Implementation-Timestamp': new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+}

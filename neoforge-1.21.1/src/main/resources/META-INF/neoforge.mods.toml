@@ -1,0 +1,47 @@
+modLoader = "javafml"
+loaderVersion = "[2,)"
+license = "${mod_license}"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+authors = "${mod_authors}"
+description = '''
+${mod_description}
+
+Unofficial community extension. Not affiliated with, sponsored by, or endorsed by the
+author of Order To Cook.
+'''
+
+[[mixins]]
+config = "otcplus.mixins.json"
+
+[[dependencies.${mod_id}]]
+    modId = "neoforge"
+    mandatory = true
+    versionRange = "[21.1.0,)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.${mod_id}]]
+    modId = "minecraft"
+    mandatory = true
+    versionRange = "[1.21.1,1.21.2)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.${mod_id}]]
+    modId = "ordertocook"
+    mandatory = true
+    versionRange = "[1.3.6,1.4.0)"
+    ordering = "AFTER"
+    side = "BOTH"
+
+# Optional: only needed for restaurants built on Sable physical structures.
+[[dependencies.${mod_id}]]
+    modId = "sable"
+    mandatory = false
+    versionRange = "[2.0.0,3.0.0)"
+    ordering = "AFTER"
+    side = "BOTH"

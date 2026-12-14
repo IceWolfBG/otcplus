@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.icewolf.otcplus.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "client": [
+    "EmbeddiumBlockRenderMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

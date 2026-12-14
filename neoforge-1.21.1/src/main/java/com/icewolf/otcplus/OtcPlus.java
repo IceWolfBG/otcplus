@@ -1,0 +1,28 @@
+package com.icewolf.otcplus;
+
+import cn.breezeth.ordertocook.api.PhysicalRestaurantCompatApi;
+import com.icewolf.otcplus.item.OtcPlusItems;
+import com.icewolf.otcplus.seat.SableCompat;
+import com.icewolf.otcplus.seat.SableSeats;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+@Mod(OtcPlus.MOD_ID)
+public final class OtcPlus {
+    public static final String MOD_ID = "otcplus";
+    public static final Logger LOGGER = LoggerFactory.getLogger("OtcPlus");
+
+    public OtcPlus(IEventBus modBus) {
+        OtcPlusItems.ITEMS.register(modBus);
+
+        // Sable is optional: only touch its classes when it is actually present.
+        SableSeats.init();
+        if (SableSeats.available()) {
+            PhysicalRestaurantCompatApi.register(new SableCompat());
+        }
+
+        LOGGER.info("[OtcPlus] seat compat ready (sable: {})", SableSeats.available());
+    }
+}
