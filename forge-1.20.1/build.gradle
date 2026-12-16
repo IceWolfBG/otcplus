@@ -78,7 +78,7 @@ tasks.named('jar', Jar) {
                 'Implementation-Title'    : project.name,
                 'Implementation-Version'  : project.jar.archiveVersion,
                 'Implementation-Vendor'   : mod_authors,
-                'MixinConfigs'            : 'otcplus.mixins.json,otcplus-embeddium.mixins.json'
+                'MixinConfigs'            : 'otcplus.mixins.json'
         ])
     }
 }

@@ -1,6 +1,7 @@
 package com.icewolf.otcplus;
 
 import com.icewolf.otcplus.item.OtcPlusItems;
+import com.icewolf.otcplus.seat.SeatNetwork;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -19,6 +20,7 @@ public final class OtcPlus {
     }
 
     private void setup(final FMLCommonSetupEvent event) {
+        SeatNetwork.register();
         // The appearance-swapping module is retired: replacing an OTC chair with a foreign block
         // turns that chair into a free source of that block. Seats are now granted, not lent.
         LOGGER.info("[OtcPlus] setup complete (seat compat module)");

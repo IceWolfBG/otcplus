@@ -4,6 +4,7 @@ import cn.breezeth.ordertocook.api.PhysicalRestaurantCompatApi;
 import com.icewolf.otcplus.item.OtcPlusItems;
 import com.icewolf.otcplus.seat.SableCompat;
 import com.icewolf.otcplus.seat.SableSeats;
+import com.icewolf.otcplus.seat.SeatNetwork;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
@@ -16,6 +17,7 @@ public final class OtcPlus {
 
     public OtcPlus(IEventBus modBus) {
         OtcPlusItems.ITEMS.register(modBus);
+        modBus.addListener(SeatNetwork::register);
 
         // Sable is optional: only touch its classes when it is actually present.
         SableSeats.init();

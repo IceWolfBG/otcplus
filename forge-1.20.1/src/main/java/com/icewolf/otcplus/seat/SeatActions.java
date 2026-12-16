@@ -62,6 +62,7 @@ public final class SeatActions {
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         float surface = SeatLookup.seatSurface(state);
         data.put(level, pos, new SeatRecord(id, state.getBlock(), facingOf(state), surface));
+        SeatNetwork.broadcastSet(level, pos, facingOf(state));
 
         feedback(player, "otcplus.seat.registered", state.getBlock().getName());
         return true;
@@ -78,6 +79,7 @@ public final class SeatActions {
         // A customer may be sitting here; let it stand up before the seat stops existing.
         SeatCleanup.evictOccupants(level, pos);
         data.remove(level, pos);
+        SeatNetwork.broadcastClear(level, pos);
 
         feedback(player, "otcplus.seat.removed", level.getBlockState(pos).getBlock().getName());
         return true;
@@ -100,6 +102,7 @@ public final class SeatActions {
 
         int next = (record.normalizedFacing() + 1) & 3;
         data.put(level, pos, record.withFacing(next));
+        SeatNetwork.broadcastSet(level, pos, next);
 
         feedback(player, "otcplus.seat.facing", directionName(next));
         return true;
@@ -113,8 +116,14 @@ public final class SeatActions {
     /** Silent removal used when the block itself is gone. */
     public static void forget(Level level, BlockPos pos) {
         SeatData data = SeatData.of(level);
-        if (data != null) {
-            data.remove(level, pos);
+        if (data == null) return;
+        if (data.get(level, pos) == null) return;
+
+        data.remove(level, pos);
+        // Clients keep their own copy for the outline overlay; without this the frame stays on
+        // screen after the chair is broken.
+        if (level instanceof ServerLevel serverLevel) {
+            SeatNetwork.broadcastClear(serverLevel, pos);
         }
     }
 

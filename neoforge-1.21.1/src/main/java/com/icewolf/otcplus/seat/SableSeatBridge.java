@@ -1,7 +1,9 @@
 package com.icewolf.otcplus.seat;
 
 import dev.ryanhcode.sable.api.SubLevelHelper;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.sublevel.plot.LevelPlot;
 import net.minecraft.core.BlockPos;
@@ -9,7 +11,10 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaterniondc;
+import org.joml.Quaternionf;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -179,6 +184,37 @@ public final class SableSeatBridge {
             return dev.ryanhcode.sable.Sable.HELPER.getContaining(entity) != null;
         } catch (Throwable ignored) {
             return false;
+        }
+    }
+
+    /**
+     * Render-time placement of a seat that lives on a structure.
+     *
+     * <p>{@link ClientSubLevel#renderPose(float)} carries the interpolated pose, so the outline
+     * frame moves smoothly with the ship instead of stepping once per tick. World-side seats
+     * return null and the caller falls back to a plain AABB.
+     */
+    public static SeatRenderPose renderPose(Level level, BlockPos pos, float partialTick) {
+        SubLevel subLevel = subLevelAt(level, pos);
+        if (subLevel == null) return null;
+        try {
+            Pose3dc pose = subLevel instanceof ClientSubLevel client
+                    ? client.renderPose(partialTick)
+                    : subLevel.logicalPose();
+            if (pose == null) return null;
+
+            Vec3 center = pose.transformPosition(
+                    new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D));
+            if (center == null
+                    || !Double.isFinite(center.x) || !Double.isFinite(center.y) || !Double.isFinite(center.z)) {
+                return null;
+            }
+            Quaterniondc q = pose.orientation();
+            Quaternionf rotation = new Quaternionf((float) q.x(), (float) q.y(), (float) q.z(), (float) q.w());
+            Vector3dc s = pose.scale();
+            return new SeatRenderPose(center, rotation, (float) s.x(), (float) s.y(), (float) s.z());
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 }
