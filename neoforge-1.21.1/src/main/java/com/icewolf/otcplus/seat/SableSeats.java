@@ -60,4 +60,10 @@ public final class SableSeats {
         if (!available) return false;
         return SableSeatBridge.inSubLevel(level, pos);
     }
+
+    /** Render-time pose for a seat on a structure, or null when the seat is in the world or Sable is absent. */
+    public static SeatRenderPose renderPose(Level level, BlockPos pos, float partialTick) {
+        if (!available) return null;
+        return SableSeatBridge.renderPose(level, pos, partialTick);
+    }
 }

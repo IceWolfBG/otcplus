@@ -10,6 +10,8 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -25,7 +27,11 @@ import net.minecraftforge.fml.common.Mod;
  * itself and seat the player anyway, which is how the earlier version ended up burying its own
  * feedback under the "press shift to dismount" prompt.
  */
-@Mod.EventBusSubscriber(modid = OtcPlus.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+// Forge defaults @Mod.EventBusSubscriber to Dist.CLIENT only. In singleplayer that happens to
+// work because the integrated server shares the JVM, but on a dedicated server the class would
+// never register and tagging, rotation, break cleanup and login sync would all be dead.
+@Mod.EventBusSubscriber(modid = OtcPlus.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE,
+        value = {Dist.CLIENT, Dist.DEDICATED_SERVER})
 public final class SeatEvents {
     private SeatEvents() {}
 
@@ -94,5 +100,19 @@ public final class SeatEvents {
         event.setUseItem(Event.Result.DENY);
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SeatNetwork.syncDimensionTo(player.serverLevel(), player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SeatNetwork.syncDimensionTo(player.serverLevel(), player);
+        }
     }
 }

@@ -4,6 +4,7 @@ import cn.breezeth.ordertocook.registry.ModItemGroups;
 import com.icewolf.otcplus.OtcPlus;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -29,7 +30,8 @@ public final class OtcPlusItems {
      * Goes straight into Order To Cook's own creative tab: the tag only makes sense next to the
      * chairs it can be applied to, and a separate tab for a single item would be noise.
      */
-    @Mod.EventBusSubscriber(modid = OtcPlus.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+    @Mod.EventBusSubscriber(modid = OtcPlus.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD,
+            value = {Dist.CLIENT, Dist.DEDICATED_SERVER})
     public static final class CreativeTabs {
         @SubscribeEvent
         public static void addToTabs(BuildCreativeModeTabContentsEvent event) {

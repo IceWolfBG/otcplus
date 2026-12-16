@@ -10,15 +10,11 @@ authors="${mod_authors}"
 description='''
 ${mod_description}
 
-Unofficial community extension for Order To Cook. First module: custom chair skins.
 This mod is not affiliated with or endorsed by the original Order To Cook author.
 '''
 
 [[mixins]]
     config="otcplus.mixins.json"
-
-[[mixins]]
-    config="otcplus-embeddium.mixins.json"
 
 [[dependencies.${mod_id}]]
     modId="forge"
