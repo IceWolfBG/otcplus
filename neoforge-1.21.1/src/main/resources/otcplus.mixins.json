@@ -8,7 +8,11 @@
     "OrderMachineSeatMixin",
     "TakeoutBagSeatMixin",
     "SeatEntityFollowMixin",
-    "ModCommandsSeatMixin"
+    "ModCommandsSeatMixin",
+    "cash.OrderPayment",
+    "cash.MaidPayment",
+    "cash.CustomerBonus",
+    "cash.GuestBonus"
   ],
   "injectors": {
     "defaultRequire": 1

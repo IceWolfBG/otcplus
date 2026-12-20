@@ -1,4 +1,5 @@
 {
+  "block.otcplus.cash_register": "Vintage Cash Register",
   "item.otcplus.seat_marker": "Seat Tag",
   "item.otcplus.seat_marker.tip.use": "Right-click a chair from another mod to tag it as a restaurant seat",
   "item.otcplus.seat_marker.tip.rotate": "Right-click again to rotate the seat direction",

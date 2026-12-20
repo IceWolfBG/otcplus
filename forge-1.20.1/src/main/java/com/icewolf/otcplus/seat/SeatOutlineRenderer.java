@@ -59,8 +59,8 @@ public final class SeatOutlineRenderer {
             BlockPos pos = BlockPos.of(posLong);
             // A world seat whose block is gone is stale: the removal packet may not have arrived
             // yet, or the block was removed by something that never fires a break event.
-            if (mc.level.getBlockState(pos).isAir()) continue;
-            if (Vec3.atCenterOf(pos).distanceToSqr(playerPos) > RANGE_SQR) continue;
+            if (pos.distToCenterSqr(playerPos) > RANGE_SQR) continue;
+            if (!mc.level.hasChunkAt(pos) || mc.level.getBlockState(pos).isAir()) continue;
 
             poseStack.pushPose();
             poseStack.translate(cameraOffset.x, cameraOffset.y, cameraOffset.z);

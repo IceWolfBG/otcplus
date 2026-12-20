@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " G ",
+    "IRI",
+    "PCP"
+  ],
+  "key": {
+    "G": [
+      {
+        "item": "minecraft:glass_pane"
+      },
+      {
+        "item": "minecraft:glass"
+      }
+    ],
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "result": {
+    "item": "otcplus:cash_register",
+    "count": 1
+  }
+}

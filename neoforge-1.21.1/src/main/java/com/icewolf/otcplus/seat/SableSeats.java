@@ -1,6 +1,5 @@
 package com.icewolf.otcplus.seat;
 
-import com.icewolf.otcplus.OtcPlus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -14,7 +13,6 @@ import net.neoforged.fml.ModList;
  */
 public final class SableSeats {
     private static boolean available;
-    private static boolean reported;
 
     private SableSeats() {}
 
@@ -30,12 +28,7 @@ public final class SableSeats {
         Vec3 plot = new Vec3(chair.getX() + 0.5D, seatY, chair.getZ() + 0.5D);
         if (!available) return plot;
 
-        Vec3 world = SableSeatBridge.project(level, chair, plot);
-        if (!reported && world.distanceToSqr(plot) > 1.0E-6D) {
-            reported = true;
-            OtcPlus.LOGGER.info("[OtcPlus] Sable projection active: plot {} -> world {}", plot, world);
-        }
-        return world;
+        return SableSeatBridge.project(level, chair, plot);
     }
 
     public static boolean inSubLevel(Level level, BlockPos pos) {

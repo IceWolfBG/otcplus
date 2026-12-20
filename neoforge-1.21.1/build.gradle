@@ -12,6 +12,8 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
+sourceSets.main.java.srcDirs += '../common/src/main/java'
+
 repositories {
     mavenCentral()
 }
@@ -73,3 +75,18 @@ tasks.withType(Jar).configureEach {
         ])
     }
 }
+
+// This standalone check only needs the mapped compile classpath, not a game launch.
+sourceSets {
+    ledgerTest {
+        java.srcDir "../common/src/ledgerTest/java"
+        compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+tasks.register('ledgerCheck', JavaExec) {
+    dependsOn ledgerTestClasses
+    classpath = sourceSets.ledgerTest.output + sourceSets.ledgerTest.compileClasspath
+    mainClass = 'com.icewolf.otcplus.cash.LedgerCheck'
+    enableAssertions = true
+}
+tasks.named('check') { dependsOn 'ledgerCheck' }

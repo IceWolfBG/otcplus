@@ -1,5 +1,6 @@
 package com.icewolf.otcplus;
 
+import com.icewolf.otcplus.cash.CashRegister;
 import com.icewolf.otcplus.item.OtcPlusItems;
 import com.icewolf.otcplus.seat.SeatNetwork;
 import net.minecraftforge.fml.common.Mod;
@@ -15,6 +16,7 @@ public final class OtcPlus {
 
     public OtcPlus() {
         var modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        CashRegister.register(modBus);
         OtcPlusItems.ITEMS.register(modBus);
         modBus.addListener(this::setup);
     }
@@ -23,6 +25,6 @@ public final class OtcPlus {
         SeatNetwork.register();
         // The appearance-swapping module is retired: replacing an OTC chair with a foreign block
         // turns that chair into a free source of that block. Seats are now granted, not lent.
-        LOGGER.info("[OtcPlus] setup complete (seat compat module)");
+        LOGGER.debug("[OtcPlus] setup complete (seat tags and cash register)");
     }
 }

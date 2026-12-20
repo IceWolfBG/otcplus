@@ -44,7 +44,7 @@ public final class SeatLookup {
     public static BlockState spoof(Level level, BlockPos pos) {
         BlockState actual = level.getBlockState(pos);
         if (!(level instanceof ServerLevel)) return actual;
-        if (actual.getBlock() instanceof ChairBlock) return actual;
+        if (actual.isAir() || actual.getBlock() instanceof ChairBlock) return actual;
 
         SeatData data = SeatData.of(level);
         if (data == null || !data.knowsBlock(actual.getBlock())) return actual;

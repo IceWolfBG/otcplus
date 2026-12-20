@@ -7,6 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
@@ -32,10 +33,10 @@ public final class SeatNetwork {
                 new ResourceLocation(OtcPlus.MOD_ID, "seat"),
                 () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
-        CHANNEL.messageBuilder(SyncAllS2C.class, 0)
+        CHANNEL.messageBuilder(SyncAllS2C.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncAllS2C::encode).decoder(SyncAllS2C::decode)
                 .consumerMainThread(SyncAllS2C::handle).add();
-        CHANNEL.messageBuilder(SyncOneS2C.class, 1)
+        CHANNEL.messageBuilder(SyncOneS2C.class, 1, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncOneS2C::encode).decoder(SyncOneS2C::decode)
                 .consumerMainThread(SyncOneS2C::handle).add();
     }
@@ -59,9 +60,7 @@ public final class SeatNetwork {
             return new SyncAllS2C(dim, map);
         }
         static void handle(SyncAllS2C m, Supplier<NetworkEvent.Context> ctx) {
-            NetworkEvent.Context c = ctx.get();
-            c.enqueueWork(() -> SeatClientCache.replaceDimension(m.dimKey, m.faces));
-            c.setPacketHandled(true);
+            SeatClientCache.replaceDimension(m.dimKey, m.faces);
         }
     }
 
@@ -77,15 +76,8 @@ public final class SeatNetwork {
             return new SyncOneS2C(b.readUtf(), b.readLong(), b.readVarInt());
         }
         static void handle(SyncOneS2C m, Supplier<NetworkEvent.Context> ctx) {
-            NetworkEvent.Context c = ctx.get();
-            c.enqueueWork(() -> {
-                if (m.facing < 0) {
-                    SeatClientCache.clear(m.dimKey, m.posLong);
-                } else {
-                    SeatClientCache.set(m.dimKey, m.posLong, m.facing);
-                }
-            });
-            c.setPacketHandled(true);
+            if (m.facing < 0) SeatClientCache.clear(m.dimKey, m.posLong);
+            else SeatClientCache.set(m.dimKey, m.posLong, m.facing);
         }
     }
 

@@ -14,6 +14,12 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 sourceSets.main.java.srcDirs += '../common/src/main/java'
+// Keep the retired chair replacement sources available for reference only.
+sourceSets.main.java {
+    exclude 'com/icewolf/otcplus/chairskin/**', 'com/icewolf/otcplus/client/ChairSkin*',
+            '**/mixin/ChairBlockShapeMixin.java', '**/mixin/BlockRenderDispatcherMixin.java',
+            '**/mixin/EmbeddiumBlockRenderMixin.java'
+}
 
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
@@ -38,8 +44,6 @@ dependencies {
     compileOnly files('libs/ordertocook.jar')
     // OTC block entities implement GeoBlockEntity; GeckoLib needed to resolve supertypes at compile time
     compileOnly files('libs/geckolib.jar')
-    // Embeddium/Sodium: compile-time target resolution for the optional render mixin
-    compileOnly files('libs/embeddium.jar')
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
@@ -88,3 +92,19 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xmaxerrs', '2000']
     options.debugOptions.debugLevel = 'lines,source'
 }
+
+// This standalone check only needs the mapped compile classpath, not a game launch.
+sourceSets {
+    ledgerTest {
+        java.srcDir "../common/src/ledgerTest/java"
+        compileClasspath = sourceSets.main.output + sourceSets.main.compileClasspath
+    }
+}
+tasks.register('ledgerCheck', JavaExec) {
+    dependsOn ledgerTestClasses
+    classpath = sourceSets.ledgerTest.output + sourceSets.ledgerTest.compileClasspath
+    mainClass = 'com.icewolf.otcplus.cash.LedgerCheck'
+    enableAssertions = true
+    if (project.hasProperty('ledgerFile')) args project.file(project.property('ledgerFile')).absolutePath
+}
+tasks.named('check') { dependsOn 'ledgerCheck' }

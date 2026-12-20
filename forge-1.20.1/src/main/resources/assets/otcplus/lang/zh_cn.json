@@ -1,4 +1,5 @@
 {
+  "block.otcplus.cash_register": "复古收银机",
   "item.otcplus.seat_marker": "座位铭牌",
   "item.otcplus.seat_marker.tip.use": "手持右键其他模组的椅子：登记为餐厅座位",
   "item.otcplus.seat_marker.tip.rotate": "再次右键：旋转座位朝向",

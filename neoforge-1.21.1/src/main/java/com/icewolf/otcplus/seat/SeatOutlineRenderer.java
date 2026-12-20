@@ -60,14 +60,15 @@ public final class SeatOutlineRenderer {
         for (Long posLong : entries.keySet()) {
             BlockPos pos = BlockPos.of(posLong);
             SeatRenderPose pose = SableSeats.renderPose(mc.level, pos, partialTick);
-            // A world seat whose block is gone is stale: the removal packet may not have arrived
-            // yet, or the block was removed by something that never fires a break event.
-            if (pose == null && mc.level.getBlockState(pos).isAir()) continue;
-            Vec3 center = pose != null ? pose.center() : Vec3.atCenterOf(pos);
-            if (center.distanceToSqr(playerPos) > RANGE_SQR) continue;
+            // Project moving seats before range testing. Ignore distant ordinary blocks without a chunk lookup.
+            if (pose == null) {
+                if (pos.distToCenterSqr(playerPos) > RANGE_SQR || !mc.level.hasChunkAt(pos)
+                        || mc.level.getBlockState(pos).isAir()) continue;
+            } else if (pose.center().distanceToSqr(playerPos) > RANGE_SQR) continue;
 
             poseStack.pushPose();
             if (pose != null) {
+                Vec3 center = pose.center();
                 poseStack.translate(center.x + cameraOffset.x, center.y + cameraOffset.y, center.z + cameraOffset.z);
                 poseStack.mulPose(pose.rotation());
                 poseStack.scale(pose.sx(), pose.sy(), pose.sz());

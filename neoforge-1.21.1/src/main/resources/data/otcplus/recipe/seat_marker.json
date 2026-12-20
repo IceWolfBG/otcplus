@@ -1,14 +1,18 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "ingredients": [
-    {
-      "item": "ordertocook:chair"
-    },
-    {
-      "item": "minecraft:name_tag"
-    }
+  "pattern": [
+    "N",
+    "C"
   ],
+  "key": {
+    "N": {
+      "item": "minecraft:name_tag"
+    },
+    "C": {
+      "item": "ordertocook:chair"
+    }
+  },
   "result": {
     "id": "otcplus:seat_marker",
     "count": 1

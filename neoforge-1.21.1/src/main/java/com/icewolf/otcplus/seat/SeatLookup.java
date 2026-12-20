@@ -33,7 +33,6 @@ public final class SeatLookup {
     private static final double CUSTOMER_SINK = 0.6D;
 
     private static final Map<BlockState, Float> SURFACE_CACHE = new HashMap<>(64);
-    private static boolean reportedPlot;
 
     private SeatLookup() {}
 
@@ -49,7 +48,7 @@ public final class SeatLookup {
     public static BlockState spoof(Level level, BlockPos pos) {
         BlockState actual = level.getBlockState(pos);
         if (!(level instanceof ServerLevel)) return actual;
-        if (actual.getBlock() instanceof ChairBlock) return actual;
+        if (actual.isAir() || actual.getBlock() instanceof ChairBlock) return actual;
 
         SeatData data = SeatData.of(level);
         if (data == null || !data.knowsBlock(actual.getBlock())) return actual;
@@ -124,12 +123,6 @@ public final class SeatLookup {
         // and projects them when rendering; rewriting them into world space takes them out of its
         // hands, which is what makes a customer stutter and suddenly show a name tag again.
         boolean insidePlot = SableSeats.insidePlotAt(level, chair);
-        if (!reportedPlot) {
-            reportedPlot = true;
-            com.icewolf.otcplus.OtcPlus.LOGGER.info(
-                    "[OtcPlus] seat plot check: chair={} skin={} insidePlot={} requested=({},{},{})",
-                    chair, record.skin(), insidePlot, x, y, z);
-        }
         if (insidePlot) {
             return new Vec3(centerX, seatY, centerZ);
         }

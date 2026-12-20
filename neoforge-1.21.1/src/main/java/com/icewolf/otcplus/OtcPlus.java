@@ -1,6 +1,7 @@
 package com.icewolf.otcplus;
 
 import cn.breezeth.ordertocook.api.PhysicalRestaurantCompatApi;
+import com.icewolf.otcplus.cash.CashRegister;
 import com.icewolf.otcplus.item.OtcPlusItems;
 import com.icewolf.otcplus.seat.SableCompat;
 import com.icewolf.otcplus.seat.SableSeats;
@@ -16,6 +17,7 @@ public final class OtcPlus {
     public static final Logger LOGGER = LoggerFactory.getLogger("OtcPlus");
 
     public OtcPlus(IEventBus modBus) {
+        CashRegister.register(modBus);
         OtcPlusItems.ITEMS.register(modBus);
         modBus.addListener(SeatNetwork::register);
 
@@ -25,6 +27,6 @@ public final class OtcPlus {
             PhysicalRestaurantCompatApi.register(new SableCompat());
         }
 
-        LOGGER.info("[OtcPlus] seat compat ready (sable: {})", SableSeats.available());
+        LOGGER.debug("[OtcPlus] seat compat ready (sable: {})", SableSeats.available());
     }
 }
