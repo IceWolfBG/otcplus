@@ -1,6 +1,7 @@
 package com.icewolf.otcplus.mixin.cash;
 
 import com.icewolf.otcplus.cash.Payments;
+import com.icewolf.otcplus.review.OrderBenefits;
 import java.lang.reflect.Method;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -25,9 +26,22 @@ abstract class MaidPayment {
         return method.invoke(receiver,args);
     }
 
+    @ModifyVariable(method="manuallyGiveReward", require=0, at=@At("HEAD"), argsOnly=true, index=3)
+    private static CompoundTag otcplus$meal(CompoundTag order, ServerLevel level) {
+        return OrderBenefits.meal(level, order);
+    }
+
+    @Redirect(method="manuallyGiveReward", require=0, at=@At(value="INVOKE",
+        target="Lcom/icewolf/maidrestaurant/business/core/DeliveryBridge;computeFallbackTip(Lnet/minecraft/server/level/ServerLevel;Z)I"))
+    private static int otcplus$customerTip(ServerLevel world, boolean urgent, ServerLevel level,
+            Player courier, ItemStack stack, CompoundTag order) {
+        return OrderBenefits.rollTip(world, order, urgent, world.isRaining());
+    }
+
     @Redirect(method="manuallyGiveReward", require=0, at=@At(value="INVOKE",
         target="Lcom/icewolf/maidrestaurant/business/core/DeliveryBridge;invokeGiveCoins(Lnet/minecraft/world/entity/player/Player;I)Z"))
     private static boolean otcplus$fallback(Player payee,int coins,ServerLevel level,Player courier,ItemStack stack,CompoundTag order) {
+        com.icewolf.otcplus.review.Reviews.delivered(level, order.getString("OrderId"));
         if (Payments.receipt(level,order,coins,false)) return true;
         cn.breezeth.ordertocook.util.CoinUtils.giveCoins(payee,coins);
         return true;

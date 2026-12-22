@@ -1,6 +1,10 @@
 package com.icewolf.otcplus.seat;
 
 import com.icewolf.otcplus.OtcPlus;
+import com.icewolf.otcplus.review.ReviewFrame;
+import com.icewolf.otcplus.review.Reviews;
+import net.minecraft.nbt.CompoundTag;
+import com.icewolf.otcplus.review.ReviewOverlay;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -99,9 +103,54 @@ public final class SeatNetwork {
     // ---- registration / send helpers ---------------------------------------
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("1");
+        var registrar = event.registrar("4");
+        registrar.playToServer(Edit.TYPE, Edit.CODEC, (m, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player)
+                Reviews.edit(player, m.menu, m.shop, m.action, m.expected, m.fund, m.personal, m.currency);
+        }));
+        registrar.playToClient(Summary.TYPE, Summary.CODEC,
+                (msg, ctx) -> ctx.enqueueWork(() -> ReviewOverlay.summary(msg.menu, msg.text)));
+        registrar.playToClient(ReviewSync.TYPE, ReviewSync.CODEC,
+                (msg, ctx) -> ctx.enqueueWork(() -> ReviewOverlay.receive(msg.frame)));
         registrar.playToClient(SyncAllS2C.TYPE, SyncAllS2C.CODEC, SyncAllS2C::handle);
         registrar.playToClient(SyncOneS2C.TYPE, SyncOneS2C.CODEC, SyncOneS2C::handle);
+    }
+
+    public static void edit(Edit request) { PacketDistributor.sendToServer(request); }
+
+    public record Edit(int menu, int shop, int action, long expected, int fund, int personal, String currency) implements CustomPacketPayload {
+        static final Type<Edit> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OtcPlus.MOD_ID, "manual"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Edit> CODEC =
+                StreamCodec.of((b, m) -> {
+                    b.writeVarInt(m.menu).writeVarInt(m.shop).writeByte(m.action);
+                    b.writeLong(m.expected);
+                    b.writeVarInt(m.fund).writeVarInt(m.personal);
+                    b.writeUtf(m.currency, 512);
+                }, b -> new Edit(b.readVarInt(), b.readVarInt(), b.readByte(), b.readLong(), b.readVarInt(), b.readVarInt(), b.readUtf(512)));
+        public Type<Edit> type() { return TYPE; }
+    }
+
+    public record Summary(int menu, CompoundTag text) implements CustomPacketPayload {
+        static final Type<Summary> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OtcPlus.MOD_ID, "summary"));
+        static final StreamCodec<RegistryFriendlyByteBuf, Summary> CODEC =
+                StreamCodec.of((b, m) -> b.writeVarInt(m.menu).writeNbt(m.text),
+                        b -> new Summary(b.readVarInt(), b.readNbt()));
+        public Type<Summary> type() { return TYPE; }
+    }
+
+    public static void summary(ServerPlayer player, int menu, CompoundTag text) {
+        PacketDistributor.sendToPlayer(player, new Summary(menu, text));
+    }
+
+    public record ReviewSync(ReviewFrame frame) implements CustomPacketPayload {
+        static final Type<ReviewSync> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(OtcPlus.MOD_ID, "review"));
+        static final StreamCodec<RegistryFriendlyByteBuf, ReviewSync> CODEC =
+                StreamCodec.of((buf, msg) -> msg.frame.write(buf), buf -> new ReviewSync(ReviewFrame.read(buf)));
+        public Type<ReviewSync> type() { return TYPE; }
+    }
+
+    public static void review(ServerPlayer player, ReviewFrame frame) {
+        PacketDistributor.sendToPlayer(player, new ReviewSync(frame));
     }
 
     public static void syncDimensionTo(ServerLevel level, ServerPlayer player) {

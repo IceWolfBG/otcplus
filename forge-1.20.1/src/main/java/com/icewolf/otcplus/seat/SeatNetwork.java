@@ -1,6 +1,10 @@
 package com.icewolf.otcplus.seat;
 
 import com.icewolf.otcplus.OtcPlus;
+import com.icewolf.otcplus.review.ReviewFrame;
+import com.icewolf.otcplus.review.Reviews;
+import net.minecraft.nbt.CompoundTag;
+import com.icewolf.otcplus.review.ReviewOverlay;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -25,7 +29,7 @@ import java.util.function.Supplier;
 public final class SeatNetwork {
     private SeatNetwork() {}
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "4";
     private static SimpleChannel CHANNEL;
 
     public static void register() {
@@ -33,6 +37,24 @@ public final class SeatNetwork {
                 new ResourceLocation(OtcPlus.MOD_ID, "seat"),
                 () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
+        CHANNEL.messageBuilder(Edit.class, 4, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m,b) -> {
+                    b.writeVarInt(m.menu).writeVarInt(m.shop).writeByte(m.action);
+                    b.writeLong(m.expected);
+                    b.writeVarInt(m.fund).writeVarInt(m.personal);
+                    b.writeUtf(m.currency, 512);
+                }).decoder(b -> new Edit(b.readVarInt(), b.readVarInt(), b.readByte(), b.readLong(), b.readVarInt(), b.readVarInt(), b.readUtf(512)))
+                .consumerMainThread((m,ctx) -> {
+                    var player = ctx.get().getSender();
+                    if (player != null) Reviews.edit(player, m.menu, m.shop, m.action, m.expected, m.fund, m.personal, m.currency);
+                }).add();
+        CHANNEL.messageBuilder(Summary.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m,b) -> b.writeVarInt(m.menu).writeNbt(m.text))
+                .decoder(b -> new Summary(b.readVarInt(), b.readNbt()))
+                .consumerMainThread((m,ctx) -> ReviewOverlay.summary(m.menu, m.text)).add();
+        CHANNEL.messageBuilder(ReviewFrame.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ReviewFrame::write).decoder(ReviewFrame::read)
+                .consumerMainThread((frame, ctx) -> ReviewOverlay.receive(frame)).add();
         CHANNEL.messageBuilder(SyncAllS2C.class, 0, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(SyncAllS2C::encode).decoder(SyncAllS2C::decode)
                 .consumerMainThread(SyncAllS2C::handle).add();
@@ -82,6 +104,19 @@ public final class SeatNetwork {
     }
 
     // ---- send helpers ------------------------------------------------------
+
+    public record Edit(int menu, int shop, int action, long expected, int fund, int personal, String currency) {}
+    public static void edit(Edit request) { CHANNEL.sendToServer(request); }
+
+    public record Summary(int menu, CompoundTag text) {}
+
+    public static void summary(ServerPlayer player, int menu, CompoundTag text) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Summary(menu, text));
+    }
+
+    public static void review(ServerPlayer player, ReviewFrame frame) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), frame);
+    }
 
     public static void syncDimensionTo(ServerLevel level, ServerPlayer player) {
         SeatData data = SeatData.of(level);

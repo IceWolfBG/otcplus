@@ -17,6 +17,9 @@ public final class OtcPlus {
     public OtcPlus() {
         var modBus = FMLJavaModLoadingContext.get().getModEventBus();
         CashRegister.register(modBus);
+        cn.breezeth.ordertocook.api.OrderLifecycleApi.register(
+                new net.minecraft.resources.ResourceLocation(MOD_ID, "service"), 0,
+                com.icewolf.otcplus.review.Reviews::lifecycle);
         OtcPlusItems.ITEMS.register(modBus);
         modBus.addListener(this::setup);
     }

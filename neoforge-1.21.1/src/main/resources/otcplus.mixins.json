@@ -12,7 +12,13 @@
     "cash.OrderPayment",
     "cash.MaidPayment",
     "cash.CustomerBonus",
-    "cash.GuestBonus"
+    "cash.GuestBonus",
+    "review.OrderBenefitsMixin",
+    "review.VillagerPayment",
+    "review.GuestVisits",
+    "review.MachineVisits",
+    "review.EarlyPlate",
+    "review.VillagerVisits"
   ],
   "injectors": {
     "defaultRequire": 1

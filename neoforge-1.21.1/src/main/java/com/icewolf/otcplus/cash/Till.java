@@ -1,6 +1,9 @@
 package com.icewolf.otcplus.cash;
 
+import com.icewolf.otcplus.seat.SableSeats;
+import com.icewolf.otcplus.seat.SableSeatBridge;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import cn.breezeth.ordertocook.block.entity.OrderMachineBlockEntity;
@@ -28,6 +31,11 @@ final class Till extends BlockEntity {
         return t;
     }
     @Override public void handleUpdateTag(CompoundTag t, HolderLookup.Provider registries) { display = t.getLong("display"); open = t.getBoolean("open"); from = open ? 1 : 0; }
+
+    double distanceToCenterSqr(Vec3 player) {
+        if (SableSeats.available()) return SableSeatBridge.distanceToCenterSqr(level, player, worldPosition);
+        return worldPosition.distToCenterSqr(player);
+    }
 
     Ledger.Shop shop() {
         if (id == 0 || !(level instanceof ServerLevel server)) return null;
@@ -63,10 +71,14 @@ final class Till extends BlockEntity {
         } else {
             var owner = server.getServer().getPlayerList().getPlayerByName(name);
             result = ledger.lookup(nearest);
+            if (result != null && result.occupiedByAnother(worldPosition)) {
+                p.displayClientMessage(Component.literal("该打单机已绑定收银机，请先拆除原收银机"),true);
+                return null;
+            }
             if (nearest <= 0 || name.isBlank()) result = null;
             else if (owner != null) result = ledger.bind(nearest,owner,worldPosition);
-            else if (result != null && result.people.get(result.owner).name.equals(name)) result.attach(worldPosition);
-            else result = null;
+            else if (result == null || !result.people.get(result.owner).name.equals(name)
+                    || !result.attach(worldPosition)) result = null;
         }
         if (result == null) {
             p.displayClientMessage(Component.literal("请让打单机店主上线并确认归属"),true);
@@ -99,7 +111,7 @@ final class Till extends BlockEntity {
             p.displayClientMessage(Component.literal("空手潜行右键打单机申请加入餐厅"),true);
             return;
         }
-        CompoundTag initial = s.view(p.getUUID());
+        CompoundTag initial = TillMenu.snapshot(s,p);
         p.openMenu(new SimpleMenuProvider((n,inv,who) -> new TillMenu(n,this,s,p,initial),getBlockState().getBlock().getName()), buf -> buf.writeNbt(initial));
     }
     void viewers(int change) {

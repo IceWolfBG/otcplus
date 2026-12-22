@@ -18,6 +18,9 @@ public final class OtcPlus {
 
     public OtcPlus(IEventBus modBus) {
         CashRegister.register(modBus);
+        cn.breezeth.ordertocook.api.OrderLifecycleApi.register(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(MOD_ID, "service"), 0,
+                com.icewolf.otcplus.review.Reviews::lifecycle);
         OtcPlusItems.ITEMS.register(modBus);
         modBus.addListener(SeatNetwork::register);
 

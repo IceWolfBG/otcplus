@@ -1,0 +1,63 @@
+package com.icewolf.otcplus.review;
+
+import cn.breezeth.ordertocook.core.ModConstants;
+
+/** All durations are game ticks. Never divide by a machine ticket's remaining time. */
+public record ServiceTime(long arrival, long greeted, long deadline, int portions, boolean urgent,
+                          int patience, int goodwill) {
+    public ServiceTime(long arrival, long greeted, long deadline, int portions, boolean urgent) {
+        this(arrival, greeted, deadline, portions, urgent, 0, 0);
+    }
+
+    static final int GOODWILL_STEP = 2;
+    static final int BASE_GOOD_THRESHOLD = 60;
+
+    public ServiceTime {
+        patience = Math.max(0, Math.min(40, patience));
+        goodwill = Math.max(0, Math.min(Offer.CAP * GOODWILL_STEP, goodwill));
+    }
+
+    int goodThreshold() { return BASE_GOOD_THRESHOLD - goodwill; }
+
+    public static final int WARNING = 60 * 20;
+    static final int EXPRESS = ModConstants.URGENT_DURATION_TICKS;
+    static final int NORMAL = ModConstants.NORMAL_DURATION_TICKS;
+
+    public int best() {
+        int work = (45 + 20 * Math.max(1, Math.min(36, portions))) * 20;
+        return Math.min(work * (100 + patience) / 100, (urgent ? EXPRESS : NORMAL) * 4 / 5);
+    }
+
+    // A walk-in has no menu until greeted. Carry the wait into service as a fixed
+    // loss so the bar cannot jump up (or down) when its random order is revealed.
+    public double percent(long now) {
+        long waiting = Math.max(0, (greeted < 0 ? now : Math.min(now, greeted)) - arrival);
+        double loss = 100.0 * waiting / EXPRESS * 100 / (100 + patience);
+        if (greeted < 0) return Math.max(0, 100 - loss);
+        long service = Math.max(0, now - greeted);
+        int best = best();
+        double late = Math.max(0, service - best);
+        double decline = 20.0 * Math.min(service, best) / best
+                + 80.0 * late / Math.min(4 * best, (urgent ? EXPRESS : NORMAL) - best);
+        double value = 100 - loss - decline;
+        return Math.max(0, value);
+    }
+
+    private int ratingAt(long now) {
+        double mood = percent(now);
+        return mood >= 80 ? 5 : mood >= goodThreshold() ? 4 : mood >= 35 ? 3 : 2;
+    }
+
+    public int stars(long now) {
+        // Only a delivered large express order earns the four-star guarantee.
+        int rating = ratingAt(now);
+        return urgent && portions >= 22 ? Math.max(4, rating) : rating;
+    }
+
+    int timeout(boolean walkIn) {
+        if (walkIn) return greeted < 0 ? 3 : 2;
+        // A delayed cleanup must not change the result after the ticket expires.
+        int rating = ratingAt(deadline);
+        return rating >= 4 ? 0 : rating;
+    }
+}

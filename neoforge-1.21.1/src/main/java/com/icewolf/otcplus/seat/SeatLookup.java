@@ -29,9 +29,6 @@ import java.util.Map;
  * {@code FACING} to seat a customer and to place the plate.
  */
 public final class SeatLookup {
-    /** Vertical distance OTC sinks a standing customer model into the sitting surface. */
-    private static final double CUSTOMER_SINK = 0.6D;
-
     private static final Map<BlockState, Float> SURFACE_CACHE = new HashMap<>(64);
 
     private SeatLookup() {}
@@ -89,45 +86,23 @@ public final class SeatLookup {
         return (float) Math.min(Math.max(best, 0.0625D), 2.0D);
     }
 
-    /**
-     * Where a customer seat entity should be placed.
-     *
-     * <p>OTC seats customers at {@code chairY + 1 - (1 - surface + sink)} where its own surface is
-     * 9/16; generalising that keeps a customer on a tall bar stool instead of sunk into it.
-     *
-     * <p>The chair is looked up through the seat's own tag rather than through the coordinates
-     * handed to us. On a Sable sub-level we rewrite those coordinates into world space, so the
-     * values we get back on the next tick are no longer plot coordinates and would never resolve
-     * to a chair again — the seat would freeze in place while the structure sailed away.
-     */
+    /** Before mounting, preserve the exact Y offset chosen by OTC for this customer. */
     public static Vec3 seatPosition(SeatEntity seat, double x, double y, double z) {
         Level level = seat.level();
-        if (!(level instanceof ServerLevel)) return new Vec3(x, y, z);
-
         SeatData data = SeatData.of(level);
         if (data == null || data.isEmpty()) return new Vec3(x, y, z);
-
         BlockPos chair = taggedChairPos(seat);
-        // The very first placement happens before OTC tags the seat; fall back to the coordinates.
-        if (chair == null) chair = guessChairPos(data, level, x, y, z);
-        if (chair == null) return new Vec3(x, y, z);
-
+        if (chair == null) chair = SeatHeight.chair(x, y, z);
         SeatRecord record = data.get(level, chair);
         if (record == null || record.skinMissing()) return new Vec3(x, y, z);
+        return position(level, chair, SeatHeight.adjusted(y, record.seatSurface()));
+    }
 
-        double seatY = chair.getY() + record.seatSurface() - CUSTOMER_SINK;
-        double centerX = chair.getX() + 0.5D;
-        double centerZ = chair.getZ() + 0.5D;
-
-        // Inside a structure's plot we must stay in plot coordinates. Sable owns entities there
-        // and projects them when rendering; rewriting them into world space takes them out of its
-        // hands, which is what makes a customer stutter and suddenly show a name tag again.
-        boolean insidePlot = SableSeats.insidePlotAt(level, chair);
-        if (insidePlot) {
-            return new Vec3(centerX, seatY, centerZ);
-        }
-
-        return SableSeats.projectSeat(level, chair, seatY);
+    private static Vec3 position(Level level, BlockPos chair, double y) {
+        // Sable owns plot coordinates. Its renderer projects them into the moving world.
+        if (!SableSeats.available() || SableSeats.insidePlotAt(level, chair))
+            return new Vec3(chair.getX()+0.5, y, chair.getZ()+0.5);
+        return SableSeats.projectSeat(level, chair, y);
     }
 
     private static BlockPos taggedChairPos(SeatEntity seat) {
@@ -143,30 +118,18 @@ public final class SeatLookup {
         return null;
     }
 
-    private static BlockPos guessChairPos(SeatData data, Level level, double x, double y, double z) {
-        BlockPos base = BlockPos.containing(x, y, z);
-        for (int dy = -2; dy <= 3; dy++) {
-            BlockPos candidate = base.offset(0, dy, 0);
-            if (data.get(level, candidate) == null) continue;
-            if (Math.abs(candidate.getX() + 0.5D - x) > 0.01D) continue;
-            if (Math.abs(candidate.getZ() + 0.5D - z) > 0.01D) continue;
-            return candidate;
-        }
-        return null;
-    }
-
-    /**
-     * Keeps a customer seat glued to its chair when that chair rides a Sable structure.
-     *
-     * <p>OTC only repositions a seat when the stored height no longer matches, and our height
-     * formula matches OTC's exactly — so a structure that slides without changing height never
-     * triggers a reposition and the customer gets left behind. Driving it from the seat's own tick
-     * removes that dependency entirely.
-     */
+    /** Recompute from the physical seat, never from an already adjusted height. */
     public static void repositionSeat(SeatEntity seat) {
-        if (seat.level().isClientSide()) return;
-
-        Vec3 target = seatPosition(seat, seat.getX(), seat.getY(), seat.getZ());
+        if (!(seat.level() instanceof ServerLevel level)
+                || !(seat.getFirstPassenger() instanceof net.minecraft.world.entity.LivingEntity rider)) return;
+        BlockPos chair = taggedChairPos(seat);
+        if (chair == null) return;
+        SeatData data = SeatData.of(level);
+        SeatRecord record = data == null ? null : data.get(level, chair);
+        if (record == null || record.skinMissing()) return;
+        boolean maid = cn.breezeth.ordertocook.compat.TouhouLittleMaidCustomerCompat.isTouhouMaid(rider);
+        double y = SeatHeight.riding(chair.getY(), record.seatSurface(), maid);
+        Vec3 target = position(level, chair, y);
 
         // One centimetre of slack: below that the move is noise, not motion.
         if (seat.position().distanceToSqr(target) <= 1.0E-4D) return;

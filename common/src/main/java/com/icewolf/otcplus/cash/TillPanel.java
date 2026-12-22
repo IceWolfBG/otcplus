@@ -9,7 +9,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 
 abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
-    private boolean staff;
+    private boolean staff, funds;
+    private long pendingReturn;
     private String currency;
     private int page;
     private boolean requests;
@@ -78,6 +79,36 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
     private void send(int action) {
         TillNetwork.send(new TillNetwork.Request(menu.containerId,action,currency,action>0 && hasShiftDown()?1:0));
     }
+    private void show(boolean members, boolean account) {
+        staff = members;
+        funds = account;
+        formattedView = null;
+        requests = false;
+        page = 0;
+        pendingReturn = 0;
+        confirm = "";
+        menu.status = "";
+        rebuildWidgets();
+    }
+
+    private void adjustReserve(int delta) {
+        pendingReturn = 0;
+        menu.status = "";
+        TillNetwork.send(new TillNetwork.Request(menu.containerId, -3, currency, delta, 0));
+        rebuildWidgets();
+    }
+
+    private void returnFunds() {
+        long value = menu.view.getLong("fund");
+        if (value <= 0 || currency.isEmpty()) return;
+        menu.status = "";
+        if (pendingReturn == value) {
+            TillNetwork.send(new TillNetwork.Request(menu.containerId, -3, currency, 0, value));
+            pendingReturn = 0;
+        } else pendingReturn = value;
+        rebuildWidgets();
+    }
+
     @Override protected void init() {
         super.init();
         button(228,7,18,"×",this::onClose);
@@ -85,11 +116,19 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
         currency = menu.view.getString("currency");
         pendingCount = menu.view.getList("requests",10).size();
         rows = staff ? members() : null;
-        if (menu.view.getInt("id") > 0) button(159,7,64,staff ? "返回钱箱" : "店员管理",() -> {
-            staff = !staff; requests = false; page = 0; confirm = "";
-            menu.status = "";
-            rebuildWidgets();
-        });
+        if (menu.view.getInt("id") > 0) {
+            if (menu.view.getBoolean("owner"))
+                button(120,7,43,funds ? "钱箱" : "公款", () -> show(false, !funds));
+            button(166,7,57,staff ? "返回钱箱" : "店员管理", () -> show(!staff, false));
+        }
+        if (funds) {
+            if (!currency.isEmpty()) {
+                if (menu.view.getInt("reserve") >= 5) button(148,85,43,"-5%", () -> adjustReserve(-5));
+                if (menu.view.getInt("rate") >= 5) button(195,85,43,"+5%", () -> adjustReserve(5));
+                if (menu.view.getLong("fund") > 0) button(148,148,90, pendingReturn > 0 ? "确认" : "转回个人余额", this::returnFunds);
+            }
+            return;
+        }
         if (!staff) {
             if (Currency.OTC.equals(currency)) {
                 for (int i = 0; i < Payments.VALUES.length; i++) {
@@ -133,10 +172,21 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
     @Override protected void containerTick() {
         if (widgetView == menu.view) return;
         widgetView = menu.view;
+        if (funds) {
+            if (!menu.view.getBoolean("owner") || menu.view.getInt("id") <= 0) {
+                show(false, false);
+                return;
+            }
+            if (!currency.equals(menu.view.getString("currency"))
+                    || pendingReturn != menu.view.getLong("fund")) pendingReturn = 0;
+            rebuildWidgets();
+            return;
+        }
         if (!currency.equals(menu.view.getString("currency")) || (staff && (!rows.equals(members()) || pendingCount != menu.view.getList("requests",10).size()))) rebuildWidgets();
     }
     @Override protected void renderBg(GuiGraphics g,float partial,int mx,int my) {
-        sprite(g,leftPos,topPos,staff?256:0,0,256,202);
+        sprite(g,leftPos,topPos,staff || funds ? 256 : 0,0,256,202);
+        if (funds) sprite(g,leftPos+12,topPos+34,12,34,232,43);
     }
     private void text(GuiGraphics g,String s,int x,int y,int color) { g.drawString(font,s,x,y,color,false); }
     private void amber(GuiGraphics g,String s,int x,int width) {
@@ -157,9 +207,59 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
             centered(g,parts[i],x+step/2,85,step-9,1,INK);
         }
     }
+    private void renderFund(GuiGraphics g, CompoundTag v) {
+        if (formattedView != v) {
+            long cents = v.getLong("fund");
+            balanceLabel = String.format(java.util.Locale.ROOT,"%,d.%02d",cents/100,cents%100);
+            formattedView = v;
+        }
+        int rate = v.getInt("reserve"), owner = v.getInt("rate");
+        text(g, "餐厅公款", 29, 41, PAPER);
+        amber(g, balanceLabel, 29, 125);
+        text(g, "留存比例", 180, 41, PAPER);
+        amber(g, rate+"%", 180, 50);
+        text(g, "调整公款比例", 19, 90, INK);
+        int[] shares = {rate, owner, 100 - rate - owner};
+        String[] labels = {"公款", "店主", "店员"};
+        int[] colors = {0xFFF4AF32, 0xFFA26742, 0xFF598A78};
+        for (int i = 0; i < 3; i++) {
+            int x = 19 + i*74;
+            g.fill(x, 125, x+6, 131, 0xFF795435);
+            g.fill(x+1, 126, x+5, 130, colors[i]);
+            fit(g, labels[i] + " " + shares[i] + "%", x+9, 123, 59, .98f, INK);
+        }
+        g.fill(19,113,237,120,0xFF795435);
+        int x = 20 + 216*rate/100, y = 20 + 216*(rate+owner)/100;
+        if (x > 20) g.fill(20,114,x,119,colors[0]);
+        if (y > x) g.fill(x,114,y,119,colors[1]);
+        if (y < 236) g.fill(y,114,236,119,colors[2]);
+        g.fill(18,140,238,141,0xFFC2976C);
+        text(g, "当前币种",19,148,INK);
+        String unit = currency;
+        if (Currency.OTC.equals(currency)) unit = "OTC";
+        else if (currency.startsWith("item:")) {
+            var item = Currency.resolve(currency.substring(5));
+            if (item != null) unit = item.getDescription().getString();
+        }
+        fit(g,unit,19,161,120,.95f,INK);
+        String hint = pendingReturn > 0 ? "再次确认，将该币种全部公款转回店主余额"
+                : currency.isEmpty() ? "当前货币不可用" : menu.status.isEmpty()
+                ? "购买经营升级时优先使用公款" : menu.status;
+        centered(g,hint,128,179,222,.95f,INK);
+    }
+
     @Override protected void renderLabels(GuiGraphics g,int mx,int my) {
         CompoundTag v = menu.view;
-        fit(g,v.getInt("id")<0 ? "个人钱箱" : "餐厅 #"+v.getInt("id"),51,12,103,1.3f,PAPER);
+        int id = v.getInt("id");
+        String name = v.getString("restaurantName");
+        String label = id < 0 ? "个人钱箱" : name.isBlank() ? "餐厅 #" + id : name;
+        int width = v.getBoolean("owner") && id > 0 ? 69 : 113;
+        if (font.width(label) > width) label = font.plainSubstrByWidth(label, width - font.width("…")) + "…";
+        fit(g,label,48,12,width,1.25f,PAPER);
+        if (funds) {
+            renderFund(g, v);
+            return;
+        }
         if (!staff) {
             if (formattedView != v) {
                 long cents = v.getLong("balance");
@@ -197,7 +297,7 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
             }
         }
         String status = menu.status.isEmpty()
-                ? (staff ? (v.getBoolean("owner") && !requests ? "按住 Shift 调整 5%，余下归店主" : "")
+                ? (staff ? (v.getBoolean("owner") && !requests ? "Shift 调整 5% · 公款 " + v.getInt("reserve") + "% · 余下归店主" : "")
                     : v.getBoolean("other") ? "其他币种余额已保留" : "")
                 : menu.status;
         if(!status.isEmpty()) centered(g,status,128,staff?181:185,225,.92f,INK);
@@ -205,7 +305,11 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         super.render(g,mx,my,partial);
         int x=mx-leftPos,y=my-topPos;
-        if (menu.view.getInt("id")>0 && x>=12 && x<156 && y>=8 && y<29)
-            g.renderTooltip(font,Component.literal("绑定的打单机编号 #"+menu.view.getInt("id")),mx,my);
+        if (menu.view.getInt("id")>0 && x>=12 && x<(menu.view.getBoolean("owner") ? 120 : 166) && y>=8 && y<29)
+        {
+            String name = menu.view.getString("restaurantName");
+            String prefix = name.isBlank() ? "" : name + " · ";
+            g.renderTooltip(font,Component.literal(prefix + "绑定的打单机编号 #" + menu.view.getInt("id")),mx,my);
+        }
     }
 }

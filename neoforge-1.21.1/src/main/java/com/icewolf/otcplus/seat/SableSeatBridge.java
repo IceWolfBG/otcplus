@@ -39,6 +39,33 @@ public final class SableSeatBridge {
 
     private SableSeatBridge() {}
 
+    // Use Sable's live transform for both endpoints, including players standing off the structure.
+    public static double distanceToCenterSqr(Level level, Vec3 player, BlockPos pos) {
+        return dev.ryanhcode.sable.Sable.HELPER.distanceSquaredWithSubLevels(level, player,
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+    }
+
+    // Preserve fractional coordinates. The chair cache stores block centres, never label anchors.
+    public static Vec3 reviewWorld(Level level, Vec3 point, float partial) {
+        var sub = subLevelAt(level, BlockPos.containing(point));
+        if (sub == null || sub.isRemoved()) return point;
+        Pose3dc pose = sub instanceof ClientSubLevel client ? client.renderPose(partial) : sub.logicalPose();
+        return pose.transformPosition(point);
+    }
+
+    public static boolean movingGuest(net.minecraft.world.entity.Entity npc) {
+        return subLevelAt(npc.level(), npc.blockPosition()) != null
+                || dev.ryanhcode.sable.Sable.HELPER.getTrackingOrVehicleSubLevel(npc) != null;
+    }
+
+    // Some passengers have already been moved into world space. Convert those back once
+    // so that the final rating follows its table even after the passenger is removed.
+    public static Vec3 reviewAnchor(net.minecraft.world.entity.Entity npc, Vec3 point) {
+        if (subLevelAt(npc.level(), BlockPos.containing(point)) != null) return point;
+        var sub = dev.ryanhcode.sable.Sable.HELPER.getTrackingOrVehicleSubLevel(npc);
+        return sub == null || sub.isRemoved() ? point : sub.logicalPose().transformPositionInverse(point);
+    }
+
     public static boolean inSubLevel(Level level, BlockPos pos) {
         return resolve(level, pos) != null;
     }

@@ -25,9 +25,6 @@ import java.util.Map;
  * that read {@code FACING} to seat a customer and to place the plate.
  */
 public final class SeatLookup {
-    /** Vertical distance OTC sinks a standing customer model into the sitting surface. */
-    private static final double CUSTOMER_SINK = 0.6D;
-
     private static final Map<BlockState, Float> SURFACE_CACHE = new HashMap<>(64);
 
     private SeatLookup() {}
@@ -85,26 +82,13 @@ public final class SeatLookup {
         return (float) Math.min(Math.max(best, 0.0625D), 2.0D);
     }
 
-    /**
-     * OTC seats customers at {@code chairY + 1 - (1 - surface + sink)} where its own surface is
-     * 9/16. Generalising that keeps a customer on a tall bar stool instead of sunk into it.
-     */
+    /** Preserve OTC's per-rider offset and only replace the chair surface. */
     public static double adjustSeatY(Level level, double x, double y, double z) {
         if (!(level instanceof ServerLevel)) return y;
-
         SeatData data = SeatData.of(level);
         if (data == null || data.isEmpty()) return y;
-
-        BlockPos base = BlockPos.containing(x, y, z);
-        for (int dy = -2; dy <= 3; dy++) {
-            BlockPos candidate = base.offset(0, dy, 0);
-            SeatRecord record = data.get(level, candidate);
-            if (record == null || record.skinMissing()) continue;
-            // Only accept the seat whose centre this seat entity is actually hovering over.
-            if (Math.abs(candidate.getX() + 0.5D - x) > 0.01D) continue;
-            if (Math.abs(candidate.getZ() + 0.5D - z) > 0.01D) continue;
-            return candidate.getY() + record.seatSurface() - CUSTOMER_SINK;
-        }
-        return y;
+        BlockPos chair = SeatHeight.chair(x, y, z);
+        SeatRecord record = data.get(level, chair);
+        return record == null || record.skinMissing() ? y : SeatHeight.adjusted(y, record.seatSurface());
     }
 }

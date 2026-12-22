@@ -19,8 +19,7 @@ final class Ledger extends SavedData {
 
     Shop bind(int id, ServerPlayer player, BlockPos pos) {
         Shop s = shops.computeIfAbsent(id, key -> new Shop(id, player.getUUID()));
-        if (!s.owner.equals(player.getUUID())) return null;
-        s.attach(pos);
+        if (!s.owner.equals(player.getUUID()) || !s.attach(pos)) return null;
         s.people.get(s.owner).name = player.getGameProfile().getName();
         s.changed();
         return s;
@@ -47,10 +46,15 @@ final class Ledger extends SavedData {
         final Map<UUID, Account> people = new LinkedHashMap<>();
         BlockPos terminal;
         final Set<BlockPos> others = new LinkedHashSet<>();
-        void attach(BlockPos pos) {
+        boolean occupiedByAnother(BlockPos pos) {
+            return id > 0 && terminal != null && !terminal.equals(pos);
+        }
+        boolean attach(BlockPos pos) {
+            if (occupiedByAnother(pos)) return false;
             if (terminal == null) terminal = pos.immutable();
             else if (!terminal.equals(pos)) others.add(pos.immutable());
             changed();
+            return true;
         }
         void detach(BlockPos pos) {
             if (pos.equals(terminal)) terminal = others.stream().findFirst().orElse(null);
@@ -65,6 +69,36 @@ final class Ledger extends SavedData {
         private void refreshAt(ServerLevel level, BlockPos pos) {
             if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof Till till) till.refresh();
         }
+        final Account fund = new Account();
+
+        // The reserve belongs to the owner's share only. Never rebalance staff.
+        boolean reserve(int change) {
+            Account boss = people.get(owner);
+            if (boss == null || (change != 5 && change != -5)
+                    || fund.percent + change < 0 || fund.percent + change > 100 || boss.percent < change) return false;
+            boss.percent -= change;
+            fund.percent += change;
+            changed();
+            return true;
+        }
+
+        String manageFund(UUID actor, int delta, long expected, String key) {
+            if (id <= 0 || terminal == null || !owner.equals(actor)) return "仅绑定餐厅的店主可操作";
+            if (delta == 0) return returnFund(key, expected) ? "已转回个人余额" : "余额变化或转账待核对";
+            return reserve(delta)
+                    ? "下一笔入账起生效" : "请检查店主和公款比例";
+        }
+
+        boolean returnFund(String key, long expected) {
+            Account boss = people.get(owner);
+            if (boss == null || expected <= 0 || expected != fund.balance(key)
+                    || boss.unconfirmed.containsKey(key) || boss.balance(key) > Long.MAX_VALUE - expected) return false;
+            fund.add(key, -expected);
+            boss.add(key, expected);
+            changed();
+            return true;
+        }
+
         final Map<String,Long> turnover = new HashMap<>();
         final Map<String,Long> orders = new HashMap<>();
         long version;
@@ -148,6 +182,7 @@ final class Ledger extends SavedData {
 
         // A whole coin times an integer percent is already in hundredths. No rounding.
         void credit(String currency, int coins, boolean bonus) {
+            if (fund.percent > 0) fund.add(currency, (long) coins * fund.percent);
             for (Account a : people.values()) {
                 if (a.percent > 0) a.add(currency, (long) coins * a.percent);
             }
@@ -182,6 +217,8 @@ final class Ledger extends SavedData {
                 tag.putLong("maidTip",maidTip);
             }
             tag.putLong("balance", a == null ? 0 : a.balance(key));
+            tag.putInt("reserve", fund.percent);
+            if (id > 0 && owner.equals(who)) tag.putLong("fund", fund.balance(key));
             tag.putInt("rate", a == null ? 0 : a.percent);
             tag.putBoolean("owner", owner.equals(who));
             ListTag list = new ListTag();
@@ -223,6 +260,8 @@ final class Ledger extends SavedData {
             CompoundTag t = new CompoundTag();
             t.putUUID("owner", s.owner);
             t.putInt("id", s.id);
+            t.putInt("reserve", s.fund.percent);
+            writeAmounts(t,"funds",s.fund.balances);
             s.receiptTag(t);
             if (!s.requests.isEmpty()) t.put("requests",s.requestList());
             if (!s.others.isEmpty()) t.putLongArray("extra",s.others.stream().mapToLong(BlockPos::asLong).toArray());
@@ -257,7 +296,7 @@ final class Ledger extends SavedData {
             CompoundTag t = (CompoundTag) value;
             int id = t.getInt("id");
             Shop s = ledger.new Shop(id,t.getUUID("owner"));
-            for (long pos : t.getLongArray("extra")) s.others.add(BlockPos.of(pos));
+
             s.lastSale = t.getLong("lastSale");
             s.customerTip = t.getLong("customerTip");
             s.maidTip = t.getLong("maidTip");
@@ -268,6 +307,14 @@ final class Ledger extends SavedData {
                 s.requests.put(UUID.fromString(row.getString("uuid")),row.getString("name"));
             }
             s.terminal = t.contains("pos") ? BlockPos.of(t.getLong("pos")) : null;
+            // Legacy multi-register restaurants retain only the primary. Personal boxes still share.
+            for (long raw : t.getLongArray("extra")) {
+                BlockPos pos = BlockPos.of(raw);
+                if (s.terminal == null) s.terminal = pos;
+                else if (id < 0 && !pos.equals(s.terminal)) s.others.add(pos);
+            }
+            s.fund.percent = Math.max(0, Math.min(100, t.getInt("reserve")));
+            readAmounts(t,"funds",s.fund.balances);
             readAmounts(t,"turnover",s.turnover);
             readAmounts(t,"orders",s.orders);
             for (Tag entry : t.getList("people",Tag.TAG_COMPOUND)) {
