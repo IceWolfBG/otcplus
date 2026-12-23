@@ -50,12 +50,15 @@ public final class Payments {
         Currency currency = Currency.current();
         if (currency == null) return "无法读取下单了的货币设置";
         if (!currency.key().equals(expected)) return "币种已变更，请确认后重试";
-        if (!currency.standard() && action > 0) return "当前货币不支持兑换面额";
+        // SDM 钱包（virtual）也支持面额按钮；实物自定义货币仍不支持兑换面额
+        if (action > 0 && !currency.standard() && !currency.virtual()) return "当前货币不支持兑换面额";
         long available = a.balance(expected) / 100;
         if (action != -1 && available == 0) return "不足一单位，零头会保留";
         if (action == -1 && a.retired && !shop.owner.equals(player.getUUID()))
             return "已停止分红，只能领取旧款";
-        if (currency.virtual()) return transferWallet(player, shop, a, currency, action == -1);
+        if (currency.virtual())
+            return action > 0 ? withdrawFace(player, shop, a, currency, action, stackClick)
+                    : transferWallet(player, shop, a, currency, action == -1);
         var inv = player.getInventory();
         long total = 0;
         if (action == -1) {
@@ -123,6 +126,29 @@ public final class Payments {
         }, count, limit, oneStack);
     }
 
+    /** 面额按钮：从收银机个人余额领取整枚面额（Shift + 单击最多 64 枚）到 SDM 钱包。 */
+    private static String withdrawFace(ServerPlayer player, Ledger.Shop shop, Ledger.Account a,
+                                       Currency currency, int face, boolean stackClick) {
+        String key = currency.key();
+        if (a.unconfirmed.containsKey(key)) return "上次钱包转账待核对，请联系管理员";
+        long available = a.balance(key) / 100;
+        long amount = Math.min((long)face * (stackClick ? 64L : 1L), available / face * face);
+        if (amount < face) return "余额不足所选面额";
+        Transfers.Wallet wallet;
+        long before;
+        try {
+            wallet = SdmWallet.open(player,currency.sdmKey());
+            before = wallet.balance();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LogUtils.getLogger().debug("无法读取 SDM 钱包 {}",key,e);
+            return "钱包不可用，余额未变";
+        }
+        // 钱包上限可能小于所选面额：只领能装下的整枚面额
+        amount = Math.min(amount, (wallet.limit() - before) / face * face);
+        if (amount <= 0) return "钱包余额已达上限";
+        return commitWallet(player, shop, a, currency, wallet, before, -amount);
+    }
+
     private static String transferWallet(ServerPlayer player, Ledger.Shop shop, Ledger.Account a,
                                          Currency currency, boolean deposit) {
         String key = currency.key();
@@ -139,6 +165,12 @@ public final class Payments {
         long request = Transfers.request(before, wallet.limit(), a.balance(key), deposit);
         if (request == 0) return deposit ? "钱包为空或收银机已满" : "钱包余额已达上限";
         if (before > wallet.limit()) return "余额超过钱包接口上限";
+        return commitWallet(player, shop, a, currency, wallet, before, request);
+    }
+
+    private static String commitWallet(ServerPlayer player, Ledger.Shop shop, Ledger.Account a,
+                                       Currency currency, Transfers.Wallet wallet, long before, long request) {
+        String key = currency.key();
         long actual;
         try {
             actual = Transfers.apply(wallet, before, request);

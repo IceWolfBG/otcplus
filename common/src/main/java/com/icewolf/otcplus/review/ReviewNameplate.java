@@ -80,9 +80,9 @@ final class ReviewNameplate {
         return 0xFF000000 | (rb & 0xFF00FF) | (g & 0xFF00);
     }
 
-    static int color(double mood, int good) {
-        if (mood >= 80) return 0xFF60D991;
-        if (mood >= good) return blend(0xFFBADD60,0xFF60D991,(mood-good)/(80-good));
+    static int color(double mood, int good, int excellent) {
+        if (mood >= excellent) return 0xFF60D991;
+        if (mood >= good) return blend(0xFFBADD60,0xFF60D991,(mood-good)/(excellent-good));
         if (mood >= 35) return blend(0xFFFFC951,0xFFBADD60,(mood-35)/(good-35));
         if (mood >= 20) return blend(0xFFFF8A43,0xFFFFC951,(mood-20)/15);
         return blend(0xFFEF524B,0xFFFF8A43,mood/20);
@@ -95,12 +95,12 @@ final class ReviewNameplate {
         return (focus ? (int)mood + "%  " : "") + sec / 60 + ":" + (sec % 60 < 10 ? "0" : "") + sec % 60;
     }
 
-    static void render(Matrix4f matrix, MultiBufferSource buffers, Font font, double mood, int good, long left, boolean focus) {
+    static void render(Matrix4f matrix, MultiBufferSource buffers, Font font, double mood, int good, int excellent, long left, boolean focus) {
         VertexConsumer v = buffers.getBuffer(RenderType.textBackground());
         boolean warning = left <= ServiceTime.WARNING;
         int rim = warning ? blend(0xFF632D22,0xFFBD5234,0.5 + 0.5*Math.cos(left*Math.PI/20)) : 0xFF40251B;
         int brass = 0xFFE9AE52;
-        float four = mark(good), five = mark(80);
+        float four = mark(good), five = mark(excellent);
         rect(matrix, v, -24, -9, four-0.5f, -8, rim);
         rect(matrix, v, four-0.5f, -9, four+0.5f, -8, 0xFFFFE5AA);
         rect(matrix, v, four+0.5f, -9, five-0.5f, -8, rim);
@@ -117,7 +117,7 @@ final class ReviewNameplate {
             rect(matrix, v, x+1, -7, x+2, -5, brass);
         }
         float end = mark(mood);
-        int fill = color(mood, good);
+        int fill = color(mood, good, excellent);
         if (end > -22) {
             rect(matrix, v, -22, -8, end, -7, blend(fill,0xFFFFFF,0.33));
             rect(matrix, v, -22, -7, end, -6, fill);

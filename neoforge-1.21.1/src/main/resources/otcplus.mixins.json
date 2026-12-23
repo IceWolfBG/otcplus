@@ -16,6 +16,7 @@
     "review.OrderBenefitsMixin",
     "review.VillagerPayment",
     "review.GuestVisits",
+    "review.MaidPackaging",
     "review.MachineVisits",
     "review.EarlyPlate",
     "review.VillagerVisits"

@@ -142,12 +142,19 @@ public final class ReviewCheck {
         assert restored.order("level4").time.goodThreshold() == 52;
         var clock = restored.order("level5").time;
         assert clock.goodThreshold() == 50;
-        long five = clock.greeted() + clock.best();
+        assert clock.fiveThreshold() == 75;
+        assert restored.order("existing").time.fiveThreshold() == 77;
+        assert restored.order("level4").time.fiveThreshold() == 76;
+        long five = clock.greeted() + clock.best() * 5L / 4;
+        assert clock.percent(five) == 75 && restored.order("existing").time.stars(five) == 4;
         long four = clock.greeted() + clock.best() * 5L / 2;
         assert clock.stars(five) == 5 && clock.stars(five+1) == 4;
         assert clock.percent(four) == 50 && clock.stars(four) == 4 && clock.stars(four+1) == 3;
         assert restored.order("existing").time.stars(four) == 3;
-        System.out.println("Regular levels 3 -> 5: costs, cap, rating thresholds, active visits and reload passed");
+        assert restored.serve(restored.order("level5"), five);
+        assert restored.finish(restored.order("level5"), false) == 5;
+        assert restored.history(17).points == 1003;
+        System.out.println("Regular levels 3 -> 5: costs, cap, both thresholds, active visits, reload and points passed");
     }
 
     private static void checkDirectory() {
@@ -254,8 +261,20 @@ public final class ReviewCheck {
         assert ReviewNameplate.detail(1199,true,85.8).equals("85%  1:00");
         for (int level=0;level<=5;level++) {
             int good = 60-2*level;
-            assert ReviewNameplate.color(good,good) == 0xFFBADD60;
-            assert ReviewNameplate.color(80,good) == 0xFF60D991;
+            int five = 80-level;
+            var t = new ServiceTime(0,0,36000,1,false,0,2*level);
+            assert t.fiveThreshold() == five && t.goodThreshold() == good;
+            assert ManualIndex.UPGRADES.get(1).valueAt().apply(level).equals(good+"%");
+            assert ServiceTime.fiveThresholdForLevel(level) == five;
+            assert ReviewNameplate.color(good,good,five) == 0xFFBADD60;
+            assert ReviewNameplate.color(five,good,five) == 0xFF60D991;
+            assert ReviewNameplate.mark(good) < ReviewNameplate.mark(five);
+            // One portion consumes one point every 65 ticks.
+            long fiveEnd = (100-five)*65L, fourEnd = (100-good)*65L;
+            assert t.percent(fiveEnd) == five && t.stars(fiveEnd) == 5 && t.stars(fiveEnd+1) == 4;
+            assert t.percent(fourEnd) == good && t.stars(fourEnd) == 4 && t.stars(fourEnd+1) == 3;
+            var waiting = new ServiceTime(0,-1,12000,1,true,0,2*level);
+            assert waiting.stars((100-five)*120L) == 5 && waiting.stars((100-five)*120L+1) == 4;
         }
         System.out.println("50 chair/rider cases, seat re-anchoring, threshold ticks, countdown and star fade passed");
     }
@@ -294,7 +313,49 @@ public final class ReviewCheck {
         System.out.println("Nearest machine range, distance, ties and isolated review point edits passed");
     }
 
+    private static void checkMaidTraining() {
+        ReviewBook book = new ReviewBook();
+        assert book.adjustPoints(17, 4000);
+        assert ManualIndex.MAIDS.size() == 4;
+        var base = new ManualIndex(ManualIndex.permanent(false));
+        var linked = new ManualIndex(ManualIndex.permanent(true));
+        assert base.items.size() == 6 && base.maxFirst() == 1;
+        assert linked.items.size() == 10 && linked.maxFirst() == 5;
+        assert linked.items.subList(0, 6).equals(base.items);
+        assert linked.items.subList(6, 10).equals(ManualIndex.MAIDS);
+        linked.select(9);
+        assert linked.first() == 5 && linked.item().id() == Offer.SAVING.id;
+        assert linked.indexAt(ManualIndex.TOP + ManualIndex.HEIGHT - 1) == 9;
+        assert ManualIndex.BOOSTS.size() == 4;
+        for (var item : ManualIndex.MAIDS) {
+            Offer offer = Offer.find(item.id());
+            assert offer.maid() && !offer.timed && item.limit() == 5;
+            for (int i = 0; i < 5; ++i) {
+                int price = offer.coins(i);
+                assert book.buy(17, item.id(), i, 100, cost -> cost == price);
+                assert !book.buy(17, item.id(), i, 100, cost -> { throw new AssertionError(); });
+            }
+            assert !book.buy(17, item.id(), 5, 100, cost -> { throw new AssertionError(); });
+            assert book.level(18, offer) == 0;
+        }
+        assert book.history(17).points == 720;
+        Visit maid = start(book, "", 0, 600);
+        Visit manual = start(book, "", 0, 600);
+        long now = 1000 + ServiceTime.EXPRESS / 5;
+        long expires = 1000 + ServiceTime.EXPRESS;
+        assert book.greet(maid, "auto", now, 2, expires, true);
+        assert !book.greet(maid, "twice", now, 2, expires, true);
+        assert book.greet(manual, "manual", now, 2, expires, false);
+        assert maid.time.percent(now) == 90 && manual.time.percent(now) == 80;
+        assert maid.time.deadline() == expires && maid.time.best() == manual.time.best();
+        ReviewBook restored = new ReviewBook();
+        restored.read(book.save(new CompoundTag()));
+        assert restored.order("auto").time.equals(maid.time);
+        for (var item : ManualIndex.MAIDS) assert restored.level(17, Offer.find(item.id())) == 5;
+    }
+
     public static void run() {
+        checkMaidTraining();
         assert ReviewCheck.class.desiredAssertionStatus();
         checkMachineTimeouts();
         checkPoints();

@@ -19,6 +19,10 @@ public record ServiceTime(long arrival, long greeted, long deadline, int portion
 
     int goodThreshold() { return BASE_GOOD_THRESHOLD - goodwill; }
 
+    // Saved visits and network frames already carry the four-star reduction at arrival.
+    int fiveThreshold() { return fiveThresholdForLevel(goodwill / GOODWILL_STEP); }
+    static int fiveThresholdForLevel(int level) { return 80 - level; }
+
     public static final int WARNING = 60 * 20;
     static final int EXPRESS = ModConstants.URGENT_DURATION_TICKS;
     static final int NORMAL = ModConstants.NORMAL_DURATION_TICKS;
@@ -45,7 +49,7 @@ public record ServiceTime(long arrival, long greeted, long deadline, int portion
 
     private int ratingAt(long now) {
         double mood = percent(now);
-        return mood >= 80 ? 5 : mood >= goodThreshold() ? 4 : mood >= 35 ? 3 : 2;
+        return mood >= fiveThreshold() ? 5 : mood >= goodThreshold() ? 4 : mood >= 35 ? 3 : 2;
     }
 
     public int stars(long now) {

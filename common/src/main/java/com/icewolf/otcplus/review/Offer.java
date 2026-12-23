@@ -4,7 +4,12 @@ package com.icewolf.otcplus.review;
 enum Offer {
     COMFORT(0, "comfort"), REGULAR(1, "regular"), TEA(2, "tea", 0, 5),
     BRAND(3, "brand"), SERVICE(4, "service"), BANQUET(5, "banquet"), REPUTATION(6, "reputation"),
-    CHEF(7, "chef", 0, 20), CARE(8, "care", 150, 0), TREND(9, "trend", 300, 0);
+    CHEF(7, "chef", 0, 20), CARE(8, "care", 150, 0), TREND(9, "trend", 300, 0),
+    WELCOME(10, "maidWelcome"), STEPS(11, "maidSteps"), GRATUITY(12, "maidGratuity"), SAVING(13, "maidSaving");
+
+    boolean maid() {
+        return this == WELCOME || this == STEPS || this == GRATUITY || this == SAVING;
+    }
 
     static final int DURATION = 10 * 60 * 20;
     private static final int[] COST = {100, 300, 800, 2000, 5000};

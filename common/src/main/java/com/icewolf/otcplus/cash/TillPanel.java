@@ -60,7 +60,9 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
                 centered(g,label,l+w/2,t+(card?27:w>100?4:5),w-6,card?1.05f:(w>100 ? 1.15f : 1f),INK);
             }
         };
-        if (card) button.setTooltip(Tooltip.create(Component.literal("面额 "+label+"   单击取 1 枚，Shift + 单击取 1 组")));
+        if (card) button.setTooltip(Tooltip.create(Component.literal(currency != null && currency.startsWith("sdm:")
+                ? "面额 "+label+"   单击领 "+label+" 到钱包，Shift + 单击领一组"
+                : "面额 "+label+"   单击取 1 枚，Shift + 单击取 1 组")));
         addRenderableWidget(button);
     }
 
@@ -130,7 +132,8 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
             return;
         }
         if (!staff) {
-            if (Currency.OTC.equals(currency)) {
+            // SDM 钱包同样显示面额按钮：点了不是发 oTc 币，而是把等额存进/领进 SDM 钱包
+            if (Currency.OTC.equals(currency) || currency.startsWith("sdm:")) {
                 for (int i = 0; i < Payments.VALUES.length; i++) {
                     int face = Payments.VALUES[i];
                     widget(13+46*i,115,44,""+face,i,() -> send(face));
@@ -237,6 +240,7 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
         text(g, "当前币种",19,148,INK);
         String unit = currency;
         if (Currency.OTC.equals(currency)) unit = "OTC";
+        else if (currency.startsWith("sdm:")) unit = "SDM 钱包";
         else if (currency.startsWith("item:")) {
             var item = Currency.resolve(currency.substring(5));
             if (item != null) unit = item.getDescription().getString();
@@ -277,8 +281,10 @@ abstract class TillPanel extends AbstractContainerScreen<TillMenu> {
             receipt(g,v);
             if (Currency.OTC.equals(currency)) {
                 centered(g,"单击取一枚   Shift + 单击取一组",128,103,121,1,INK);
+            } else if (currency.startsWith("sdm:")) {
+                centered(g,"SDM 钱包   点击面额领到钱包",128,103,210,1,INK);
             } else {
-                centered(g,currency.isEmpty()?"货币不可用，订单由本体发放":currency.startsWith("sdm:")?"SDM 钱包":"自定义货币",128,103,121,1,INK);
+                centered(g,currency.isEmpty()?"货币不可用，订单由本体发放":"自定义货币",128,103,121,1,INK);
                 centered(g,currency,128,143,220,1,INK);
                 if (currency.startsWith("item:")) {
                     var item = Currency.resolve(currency.substring(5));

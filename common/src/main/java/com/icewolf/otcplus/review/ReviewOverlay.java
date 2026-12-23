@@ -129,7 +129,8 @@ public final class ReviewOverlay {
 
     private static void display(Minecraft mc, Entity npc, Matrix4f matrix, MultiBufferSource buffers,
                                 ServiceTime time, long now) {
-        ReviewNameplate.render(matrix, buffers, mc.font, time.percent(now), time.goodThreshold(), time.deadline() - now,
+        ReviewNameplate.render(matrix, buffers, mc.font, time.percent(now), time.goodThreshold(), time.fiveThreshold(),
+                time.deadline() - now,
                 mc.crosshairPickEntity == npc);
     }
 

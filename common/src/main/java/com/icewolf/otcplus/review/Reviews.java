@@ -36,6 +36,7 @@ public final class Reviews {
         var h = ReviewData.get(player.serverLevel()).book.history(shop);
         CompoundTag tag = new CompoundTag();
         h.describe(tag);
+        tag.putBoolean("maidTab", MaidUpgrades.available());
         tag.putInt("shop", shop);
         tag.putString("text", h.summary());
         tag.putString("notice", notice);
@@ -69,6 +70,11 @@ public final class Reviews {
             send(player, menuId, machine, "仅本店店主可操作");
             return;
         }
+        Offer offer = Offer.find(action);
+        if (offer == null || offer.maid() && !MaidUpgrades.available()) {
+            send(player, menuId, machine, "当前升级不可用");
+            return;
+        }
         ReviewData data = ReviewData.get(world);
         boolean success = data.book.buy(shop, action, expected, world.getGameTime(),
                 cost -> BusinessFunds.pay(player, shop, currency, cost, fund, personal));
@@ -77,6 +83,7 @@ public final class Reviews {
             refreshMenus(world, shop, player);
         }
         String notice = success ? "已购买，对新到店的顾客生效" : "未扣款，余额或等级已更新，请重新确认";
+        if (success && offer.maid()) notice = "女仆经营升级成功";
         send(player, menuId, machine, notice);
     }
 
@@ -184,7 +191,7 @@ public final class Reviews {
         if (data.book.guest(npc.getUUID()) == null) walkIn(world, npc);
         Visit v = data.book.guest(npc.getUUID());
         Integer count = data.generated.remove(id);
-        if (!data.book.greet(v, id, world.getGameTime(), count == null ? 1 : count, expiry)) return;
+        if (!data.book.greet(v, id, world.getGameTime(), count == null ? 1 : count, expiry, MaidUpgrades.active(npc))) return;
         data.setDirty();
         broadcast(world, npc, v, 0);
     }

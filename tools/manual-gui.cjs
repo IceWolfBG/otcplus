@@ -89,9 +89,10 @@ const pal={k:0x4a2418,b:0x98502a,g:0xe99d27,y:0xffda65,w:0xfff1c7,
  d:0x78252a,r:0xba3740,h:0xf87358,c:0x9a6135,t:0xd99a60,a:0x4b7967,f:0x7bae84};
 function icon(x,y,rows,s=2){
  if(s===2){
-  const id=y===76?(x-320)/28:7+(y-102)/34;
+  const id=y===220?10+(x-404)/26:y===76?(x-320)/28:7+(y-102)/34;
   if(rows.length!==12||rows.some(row=>row.length!==12))throw Error('Invalid manual icon '+id);
-  icon(13*id,234,rows,1);
+  if(id>=10)icon(270+13*(id-10),198,rows,1);
+  else icon(13*id,234,rows,1);
  }
  rows.forEach((line,j)=>[...line].forEach((key,i)=>{if(pal[key])r(x+i*s,y+j*s,s,s,pal[key]);}));
 }
@@ -142,5 +143,23 @@ icon(320,170,[
  '......k.....','.....khk....','....khhk....','..k.khrhk...',
  '.khkhrgrk.k.','.khrgggrhkhk','khrggygggrrk','krggywygggrk',
  'krgywwwyggrk','.krgywwygrk.','..krrgggrk..','...kkkkkk...']);
+
+// Welcome bow, winged shoe, heart coin and stitched leather.
+icon(404,220,[
+ '............','..kk....kk..','.khhkkkkhhk.','khwwhkkhwwhk',
+ 'khrhrggrhrhk','krrrddyddrrk','.kddkggkddk.','..kkhkkhkk..',
+ '..khrkkrrk..','.khrk..krdk.','.kkk....kkk.','............']);
+icon(430,220,[
+ '............','kkk.........','kwwkk..kkk..','kywwwkkffk..',
+ '.kkywkaafk..','..kwwkffakk.','...kkaaffffk','..kaaffffwwk',
+ '.kffwwwwwwyk','kwwyyyyyyygk','kbbbbbbbbbbk','.kkkkkkkkkk.']);
+icon(456,220,[
+ '....kkkk....','..kkyyyykk..','.kywwyywyyk.','kywrryrryygk',
+ 'kyrrrhrrrygk','kyrrrhrrrygk','kygrrrrrgygk','kgygrrrgyygk',
+ '.kgygrgyygk.','..kgyyyygk..','...kggggk...','....kkkk....']);
+icon(482,220,[
+ '.kk......kk.','kttkkkkkkttk','kbttttttttbk','.kbybybyybk.',
+ '..ktbbbbtk..','..ktybbbyk..','..ktbbbbyk..','.ktbybybbbk.',
+ 'ktbbbbbbbbck','kcbkkkkkkbck','.kk......kk.','............']);
 
 save('manual');

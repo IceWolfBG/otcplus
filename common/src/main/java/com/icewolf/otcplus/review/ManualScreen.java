@@ -21,7 +21,7 @@ final class ManualScreen extends ManualInput {
     private static int current = -1;
     private static CompoundTag data = new CompoundTag();
     private final int menu;
-    private final ManualIndex upgrades = new ManualIndex(ManualIndex.UPGRADES);
+    private ManualIndex upgrades = new ManualIndex(ManualIndex.permanent(data.getBoolean("maidTab")));
     private final ManualIndex boosts = new ManualIndex(ManualIndex.BOOSTS);
     private ManualIndex tab = upgrades;
     private Item pending;
@@ -40,6 +40,16 @@ final class ManualScreen extends ManualInput {
         current = menu;
         data = tag;
         if (mc.screen instanceof ManualScreen manual && manual.menu == menu) {
+            // The first server snapshot may arrive after the screen opens.
+            var items = ManualIndex.permanent(tag.getBoolean("maidTab"));
+            if (!manual.upgrades.items.equals(items)) {
+                var updated = new ManualIndex(items);
+                updated.select(manual.upgrades.selected());
+                updated.scroll(manual.upgrades.first() - updated.first());
+                if (manual.tab == manual.upgrades) manual.tab = updated;
+                manual.upgrades = updated;
+                manual.grip = -1;
+            }
             manual.notice = tag.getString("notice");
             manual.noticeTicks = manual.notice.isEmpty() ? 0 : 60;
             manual.sent = false;
@@ -115,7 +125,7 @@ final class ManualScreen extends ManualInput {
         if (data.getString("currency").isEmpty()) return "当前货币不可用";
         long shortfall = plan(item).items() - data.getLong("items");
         if (shortfall <= 0) return "";
-        return data.getString("currency").startsWith("sdm:") ? "请先在收银机存入钱包余额" : "还差 " + shortfall + " " + unit();
+        return data.getString("currency").startsWith("sdm:") ? "收银机或 SDM 钱包余额不足" : "还差 " + shortfall + " " + unit();
     }
 
     private static String amount(int cents) {
@@ -125,6 +135,8 @@ final class ManualScreen extends ManualInput {
     private String unit() {
         String name = data.getString("unit");
         if (data.getString("currency").startsWith("item:")) return Component.translatable(name).getString();
+        // 与 SDM 钱包兼容时，手册里的升级费用只显示「币」，不显示 basic_money 这类内部货币 id
+        if (data.getString("currency").startsWith("sdm:")) return "币";
         return name.isEmpty() ? "币" : name;
     }
 
@@ -164,7 +176,8 @@ final class ManualScreen extends ManualInput {
             boolean active = i == tab.selected();
             if (active || (mx >= 14 && mx < 123 && tab.indexAt(my) == i))
                 sprite(g, 14, y, 319, active ? 27 : 50, 109, 21);
-            sprite(g, 20, y+4, item.icon()*13, 234, 12, 12);
+            if (item.icon() >= 10) sprite(g, 20, y+4, 270+(item.icon()-10)*13, 198, 12, 12);
+            else sprite(g, 20, y+4, item.icon()*13, 234, 12, 12);
             label(g, item.name(), 37, y+5, 55, 1, active ? RED : INK, false);
             String rank = item.timed() ? remaining(item) : data.getInt(item.key()) + "/" + item.limit();
             label(g, rank, 92, y+6, 29, 0.9f, active ? RED : MUTED, true);
@@ -183,11 +196,23 @@ final class ManualScreen extends ManualInput {
 
     private void heading(GuiGraphics g, Item item) {
         int icon = item.icon();
-        sprite(g, 162, 19, icon < 7 ? 320 + icon*28 : 320,
+        if (icon >= 10) sprite(g, 162, 19, 404 + (icon-10)*26, 220, 24, 24);
+        else sprite(g, 162, 19, icon < 7 ? 320 + icon*28 : 320,
                 icon < 7 ? 76 : 102 + (icon-7)*34, 24, 24);
         label(g, item.name(), 192, 17, 83, 1.25f, INK, false);
         String rank = item.timed() ? "短期增益" : "等级  " + data.getInt(item.key()) + " / " + item.limit();
         label(g, rank, 192, 34, 94, 0.95f, MUTED, false);
+    }
+
+    private void thresholdRow(GuiGraphics g, int y, String title, String current, String next) {
+        label(g, title, 165, y, 41, .95f, MUTED, false);
+        if (next == null) {
+            label(g, current, 246, y, 39, 1, GREEN, true);
+        } else {
+            label(g, current, 208, y, 27, 1, INK, true);
+            label(g, "→", 235, y, 15, 1, MUTED, true);
+            label(g, next, 252, y, 27, 1, GREEN, true);
+        }
     }
 
     private void effects(GuiGraphics g, Item item) {
@@ -207,13 +232,19 @@ final class ManualScreen extends ManualInput {
         } else {
             int level = data.getInt(item.key());
             boolean full = level >= item.limit();
-            label(g, item.metric(), 164, 87, 124, 0.95f, MUTED, true);
             String now = item.valueAt().apply(level);
-            if (full) label(g, now, 164, 101, 124, 1.12f, GREEN, true);
-            else {
-                label(g, now, 163, 101, 48, 1.1f, INK, true);
-                label(g, "→", 215, 100, 22, 1, MUTED, true);
-                label(g, item.valueAt().apply(level+1), 241, 101, 48, 1.1f, GREEN, true);
+            if (item.id() == Offer.REGULAR.id) {
+                thresholdRow(g, 88, item.metric(), now, full ? null : item.valueAt().apply(level+1));
+                thresholdRow(g, 101, "五星门槛", ServiceTime.fiveThresholdForLevel(level) + "%",
+                        full ? null : ServiceTime.fiveThresholdForLevel(level+1) + "%");
+            } else {
+                label(g, item.metric(), 164, 87, 124, 0.95f, MUTED, true);
+                if (full) label(g, now, 164, 101, 124, 1.12f, GREEN, true);
+                else {
+                    label(g, now, 163, 101, 48, 1.1f, INK, true);
+                    label(g, "→", 215, 100, 22, 1, MUTED, true);
+                    label(g, item.valueAt().apply(level+1), 241, 101, 48, 1.1f, GREEN, true);
+                }
             }
             String cost = full ? "已达到最高等级" : cost(item);
             label(g, cost, 161, 124, 130, 1, RED, true);
@@ -244,7 +275,7 @@ final class ManualScreen extends ManualInput {
             line(g, "收银机", amount(split.personal()), y);
             y += 14;
         }
-        if (split.items() > 0) line(g, "背包", Integer.toString(split.items()), y);
+        if (split.items() > 0) line(g, data.getString("currency").startsWith("sdm:") ? "钱包" : "背包", Integer.toString(split.items()), y);
         label(g, "合计 " + cost(item), 161, 122, 130, 1, RED, true);
     }
 
@@ -265,6 +296,10 @@ final class ManualScreen extends ManualInput {
             case BRAND, BANQUET, CHEF -> "餐费加成合计上限 +75%";
             case SERVICE, CARE -> "小费概率最高 100%";
             case REPUTATION, TREND -> "五星额外好评点可叠加";
+            case WELCOME -> "每位散客仅生效一次";
+            case STEPS -> "仅在营业工作中生效";
+            case GRATUITY -> "不影响顾客小费";
+            case SAVING -> "仍需备有包装材料";
             default -> "仅对新到店顾客生效";
         };
         label(g, hint, 159, 168, 134, .9f, confirm ? RED : MUTED, true);

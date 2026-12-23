@@ -98,6 +98,11 @@ final class ReviewBook {
     private final Map<UUID, Visit> guests = new HashMap<>();
     private final Map<String, Visit> orders = new HashMap<>();
 
+    int level(int shop, Offer offer) {
+        History h = ratings.get(shop);
+        return h == null ? 0 : h.level(offer);
+    }
+
     History history(int shop) {
         History h = ratings.get(shop);
         return h == null ? new History() : h;
@@ -142,9 +147,17 @@ final class ReviewBook {
     }
 
     boolean greet(Visit v, String order, long now, int portions, long expiry) {
+        return greet(v, order, now, portions, expiry, false);
+    }
+
+    boolean greet(Visit v, String order, long now, int portions, long expiry, boolean byMaid) {
         if (v == null || !v.order.isEmpty() || order.isBlank() || orders.containsKey(order)) return false;
         v.order = order;
-        v.time = new ServiceTime(v.time.arrival(), now, expiry, portions, true, v.time.patience(), v.time.goodwill());
+        // After greeting the clock only uses arrival for the fixed pre-service loss.
+        // Encode the credited wait once so saves and existing clients see the same clock.
+        long arrival = v.time.arrival();
+        if (byMaid && v.walkIn) arrival += Math.max(0L, now-arrival) * level(v.shop, Offer.WELCOME) / 10;
+        v.time = new ServiceTime(arrival, now, expiry, portions, true, v.time.patience(), v.time.goodwill());
         orders.put(order, v);
         return true;
     }

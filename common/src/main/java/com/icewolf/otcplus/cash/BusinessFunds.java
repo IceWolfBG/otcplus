@@ -1,6 +1,7 @@
 package com.icewolf.otcplus.cash;
 
 import cn.breezeth.ordertocook.util.CoinUtils;
+import com.mojang.logging.LogUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +43,18 @@ public final class BusinessFunds {
             data.putLong("fund", shop.fund.balance(c.key()));
             data.putLong("personal", personal(shop, c.key()));
         }
-        if (!c.virtual()) data.putLong("items", c.standard() ? CoinUtils.countCoins(player) : count(player, c));
+        if (c.virtual()) data.putLong("items", walletBalance(player, c));
+        else data.putLong("items", c.standard() ? CoinUtils.countCoins(player) : count(player, c));
+    }
+
+    // SDM 钱包余额（整单位）。钱包不可用时按 0 处理，升级费用会提示余额不足。
+    private static long walletBalance(ServerPlayer player, Currency c) {
+        try {
+            return Math.max(0, SdmWallet.open(player, c.sdmKey()).balance());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LogUtils.getLogger().debug("无法读取 SDM 钱包 {}", c.key(), e);
+            return 0;
+        }
     }
 
     private static long count(ServerPlayer player, Currency c) {
@@ -54,7 +66,7 @@ public final class BusinessFunds {
     }
 
     private static boolean take(ServerPlayer player, Currency c, int price) {
-        if (c.virtual()) return false;
+        if (c.virtual()) return takeFromWallet(player, c, price);
         if (c.standard()) return CoinUtils.tryConsumeWithChange(player, price);
         if (count(player, c) < price) return false;
         var plain = new ItemStack(c.item());
@@ -67,6 +79,51 @@ public final class BusinessFunds {
         }
         player.getInventory().setChanged();
         return true;
+    }
+
+    // 与实体 oTc 币扣款等价：从玩家 SDM 钱包扣除升级费用里收银机余额没覆盖的部分。
+    private static boolean takeFromWallet(ServerPlayer player, Currency c, int units) {
+        SdmWallet wallet;
+        long before;
+        try {
+            wallet = SdmWallet.open(player, c.sdmKey());
+            before = wallet.balance();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            LogUtils.getLogger().debug("无法读取 SDM 钱包 {}", c.key(), e);
+            return false;
+        }
+        if (before < units) return false;
+        long after;
+        try {
+            wallet.set(before - units);
+            after = wallet.balance();
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            try {
+                after = wallet.balance();
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e2) {
+                LogUtils.getLogger().error("SDM 升级扣款结果未知，未完成升级：玩家 {} 币种 {} 原余额 {} 应扣 {}",
+                        player.getUUID(), c.key(), before, units, e);
+                return false;
+            }
+        }
+        long paid = before - after;
+        if (paid == units) return true;
+        if (paid == 0) return false;
+        if (paid > 0) {
+            // 只扣了部分/多扣：恢复原余额后取消失败，避免已扣款却未升级
+            try {
+                wallet.set(before);
+                LogUtils.getLogger().warn("SDM 升级扣款异常，已恢复原余额：玩家 {} 币种 {} 原余额 {} 现余额 {} 应扣 {}",
+                        player.getUUID(), c.key(), before, after, units);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                LogUtils.getLogger().error("SDM 升级扣款异常且恢复失败：玩家 {} 币种 {} 原余额 {} 现余额 {} 应扣 {}",
+                        player.getUUID(), c.key(), before, after, units, e);
+            }
+        } else {
+            LogUtils.getLogger().error("SDM 升级扣款异常：玩家 {} 币种 {} 原余额 {} 现余额 {} 应扣 {}",
+                    player.getUUID(), c.key(), before, after, units);
+        }
+        return false;
     }
 
     public static boolean pay(ServerPlayer player, int id, String key, int price, int fund, int personal) {
