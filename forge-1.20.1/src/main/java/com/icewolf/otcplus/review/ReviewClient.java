@@ -9,6 +9,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -35,7 +36,11 @@ public final class ReviewClient {
     }
 
     static void vertex(VertexConsumer v, Matrix4f matrix, float x, float y, int color) {
-        v.vertex(matrix, x, y, 0).color(color).uv2(LightTexture.FULL_BRIGHT).endVertex();
+        vertex(v, matrix, x, y, 0f, color);
+    }
+
+    static void vertex(VertexConsumer v, Matrix4f matrix, float x, float y, float z, int color) {
+        v.vertex(matrix, x, y, z).color(color).uv2(LightTexture.FULL_BRIGHT).endVertex();
     }
 
     @SubscribeEvent
@@ -51,10 +56,10 @@ public final class ReviewClient {
             event.addListener(ManualScreen.button(screen));
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void screen(net.minecraftforge.client.event.ScreenEvent.Render.Post event) {
         if (event.getScreen() instanceof cn.breezeth.ordertocook.screen.OrderMachineScreen screen)
-            ReviewOverlay.summary(screen, event.getGuiGraphics());
+            ReviewOverlay.summary(screen, event.getGuiGraphics(), (int)event.getMouseX(), (int)event.getMouseY());
     }
 
     @SubscribeEvent
@@ -71,5 +76,16 @@ public final class ReviewClient {
             ReviewOverlay.toggle();
             return 1;
         })));
+    }
+
+    /** Mod-bus events cannot ride on the game-bus subscriber above, so they get their own class. */
+    @Mod.EventBusSubscriber(modid = OtcPlus.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Overlays {
+        @SubscribeEvent
+        public static void register(net.minecraftforge.client.event.RegisterGuiOverlaysEvent event) {
+            // HUD pass for the goggles inspect panel; the world labels use RenderLevelStageEvent.
+            event.registerAboveAll("atmosphere_goggles",
+                    (gui, graphics, partialTick, width, height) -> AtmosphereGlassesOverlay.renderHud(graphics, partialTick));
+        }
     }
 }

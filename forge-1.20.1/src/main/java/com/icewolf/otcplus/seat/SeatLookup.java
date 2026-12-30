@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -63,23 +62,11 @@ public final class SeatLookup {
     }
 
     private static float measureSurface(BlockState state) {
-        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
-        if (shape.isEmpty()) return SeatRecord.DEFAULT_SURFACE;
+        Float yuushya = YuushyaSeatProvider.surface(state);
+        if (yuushya != null) return yuushya;
 
-        // The plate and the customer both sit around the block centre, so prefer the highest
-        // box that actually covers the centre column (that is the seat, not an armrest edge).
-        double best = -1.0D;
-        for (AABB box : shape.toAabbs()) {
-            boolean coversCentre = box.minX <= 0.5D && box.maxX >= 0.5D
-                    && box.minZ <= 0.5D && box.maxZ >= 0.5D;
-            if (coversCentre) {
-                best = Math.max(best, box.maxY);
-            }
-        }
-        if (best <= 0.0D) {
-            best = shape.max(Direction.Axis.Y);
-        }
-        return (float) Math.min(Math.max(best, 0.0625D), 2.0D);
+        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+        return SeatSurfaceEstimator.estimate(shape);
     }
 
     /** Preserve OTC's per-rider offset and only replace the chair surface. */
@@ -89,6 +76,7 @@ public final class SeatLookup {
         if (data == null || data.isEmpty()) return y;
         BlockPos chair = SeatHeight.chair(x, y, z);
         SeatRecord record = data.get(level, chair);
-        return record == null || record.skinMissing() ? y : SeatHeight.adjusted(y, record.seatSurface());
+        if (record == null || record.skinMissing()) return y;
+        return SeatHeight.adjusted(y, seatSurface(level.getBlockState(chair)));
     }
 }

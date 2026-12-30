@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "#minecraft:wool_carpets", "required": false},
+    {"id": "#minecraft:beds", "required": false},
+    {"id": "#another_furniture:sofas", "required": false},
+    {"id": "#kaleidoscope_tavern:sofa", "required": false},
+    {"id": "#bakeries:sofa", "required": false}
+  ]
+}

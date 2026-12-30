@@ -9,6 +9,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -37,7 +38,11 @@ public final class ReviewClient {
     }
 
     static void vertex(VertexConsumer v, Matrix4f matrix, float x, float y, int color) {
-        v.addVertex(matrix, x, y, 0).setColor(color).setLight(LightTexture.FULL_BRIGHT);
+        vertex(v, matrix, x, y, 0f, color);
+    }
+
+    static void vertex(VertexConsumer v, Matrix4f matrix, float x, float y, float z, int color) {
+        v.addVertex(matrix, x, y, z).setColor(color).setLight(LightTexture.FULL_BRIGHT);
     }
 
     @SubscribeEvent
@@ -53,10 +58,10 @@ public final class ReviewClient {
             event.addListener(ManualScreen.button(screen));
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void screen(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post event) {
         if (event.getScreen() instanceof cn.breezeth.ordertocook.screen.OrderMachineScreen screen)
-            ReviewOverlay.summary(screen, event.getGuiGraphics());
+            ReviewOverlay.summary(screen, event.getGuiGraphics(), (int)event.getMouseX(), (int)event.getMouseY());
     }
 
     @SubscribeEvent
@@ -73,5 +78,19 @@ public final class ReviewClient {
             ReviewOverlay.toggle();
             return 1;
         })));
+    }
+
+    /** Mod-bus events cannot ride on the game-bus subscriber above, so they get their own class. */
+    @net.neoforged.fml.common.EventBusSubscriber(modid = OtcPlus.MOD_ID,
+            bus = net.neoforged.fml.common.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    public static final class Overlays {
+        @SubscribeEvent
+        public static void register(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+            // HUD pass for the goggles inspect panel; the world labels use RenderLevelStageEvent.
+            event.registerAboveAll(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                            OtcPlus.MOD_ID, "atmosphere_goggles"),
+                    (graphics, delta) -> AtmosphereGlassesOverlay.renderHud(graphics,
+                            delta.getGameTimeDeltaPartialTick(false)));
+        }
     }
 }

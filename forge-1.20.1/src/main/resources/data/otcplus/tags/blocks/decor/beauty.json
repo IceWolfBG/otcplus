@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "#minecraft:flowers", "required": false},
+    {"id": "minecraft:flower_pot", "required": false},
+    {"id": "minecraft:pink_petals", "required": false},
+    {"id": "#another_furniture:flower_boxes", "required": false},
+    {"id": "#yuushya:plants", "required": false},
+    {"id": "#kaleidoscope_tavern:painting", "required": false}
+  ]
+}

@@ -30,6 +30,8 @@ dependencies {
     compileOnly files('libs/sable.jar')
     // Sable ships its companion math/API classes as a nested jar; needed to compile against Pose3dc.
     compileOnly files('libs/sable-companion.jar')
+    // Optional Curios API used to render the goggles when they are placed in a Curios slot.
+    compileOnly files('libs/curios.jar')
 }
 
 tasks.withType(JavaCompile).configureEach {

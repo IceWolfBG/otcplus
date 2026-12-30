@@ -11,7 +11,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -67,23 +66,11 @@ public final class SeatLookup {
     }
 
     private static float measureSurface(BlockState state) {
-        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
-        if (shape.isEmpty()) return SeatRecord.DEFAULT_SURFACE;
+        Float yuushya = YuushyaSeatProvider.surface(state);
+        if (yuushya != null) return yuushya;
 
-        // The plate and the customer both sit around the block centre, so prefer the highest box
-        // that actually covers the centre column (that is the seat, not an armrest edge).
-        double best = -1.0D;
-        for (AABB box : shape.toAabbs()) {
-            boolean coversCentre = box.minX <= 0.5D && box.maxX >= 0.5D
-                    && box.minZ <= 0.5D && box.maxZ >= 0.5D;
-            if (coversCentre) {
-                best = Math.max(best, box.maxY);
-            }
-        }
-        if (best <= 0.0D) {
-            best = shape.max(Direction.Axis.Y);
-        }
-        return (float) Math.min(Math.max(best, 0.0625D), 2.0D);
+        VoxelShape shape = state.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+        return SeatSurfaceEstimator.estimate(shape);
     }
 
     /** Before mounting, preserve the exact Y offset chosen by OTC for this customer. */
@@ -95,7 +82,7 @@ public final class SeatLookup {
         if (chair == null) chair = SeatHeight.chair(x, y, z);
         SeatRecord record = data.get(level, chair);
         if (record == null || record.skinMissing()) return new Vec3(x, y, z);
-        return position(level, chair, SeatHeight.adjusted(y, record.seatSurface()));
+        return position(level, chair, SeatHeight.adjusted(y, seatSurface(level.getBlockState(chair))));
     }
 
     private static Vec3 position(Level level, BlockPos chair, double y) {
@@ -128,7 +115,7 @@ public final class SeatLookup {
         SeatRecord record = data == null ? null : data.get(level, chair);
         if (record == null || record.skinMissing()) return;
         boolean maid = cn.breezeth.ordertocook.compat.TouhouLittleMaidCustomerCompat.isTouhouMaid(rider);
-        double y = SeatHeight.riding(chair.getY(), record.seatSurface(), maid);
+        double y = SeatHeight.riding(chair.getY(), seatSurface(level.getBlockState(chair)), maid);
         Vec3 target = position(level, chair, y);
 
         // One centimetre of slack: below that the move is noise, not motion.

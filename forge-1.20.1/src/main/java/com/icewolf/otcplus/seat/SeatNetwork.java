@@ -29,7 +29,7 @@ import java.util.function.Supplier;
 public final class SeatNetwork {
     private SeatNetwork() {}
 
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
     private static SimpleChannel CHANNEL;
 
     public static void register() {
@@ -65,41 +65,48 @@ public final class SeatNetwork {
 
     // ---- S2C: full list for one dimension ----------------------------------
 
-    public record SyncAllS2C(String dimKey, Map<Long, Integer> faces) {
+    public record SyncAllS2C(String dimKey, Map<Long, Integer> faces, Map<Long, Float> surfaces) {
         static void encode(SyncAllS2C m, FriendlyByteBuf b) {
             b.writeUtf(m.dimKey);
             b.writeVarInt(m.faces.size());
             for (Map.Entry<Long, Integer> e : m.faces.entrySet()) {
                 b.writeLong(e.getKey());
                 b.writeVarInt(e.getValue());
+                b.writeFloat(m.surfaces.getOrDefault(e.getKey(), SeatRecord.DEFAULT_SURFACE));
             }
         }
         static SyncAllS2C decode(FriendlyByteBuf b) {
             String dim = b.readUtf();
             int count = b.readVarInt();
-            Map<Long, Integer> map = new HashMap<>();
-            for (int i = 0; i < count; i++) map.put(b.readLong(), b.readVarInt());
-            return new SyncAllS2C(dim, map);
+            Map<Long, Integer> faces = new HashMap<>();
+            Map<Long, Float> surfaces = new HashMap<>();
+            for (int i = 0; i < count; i++) {
+                long pos = b.readLong();
+                faces.put(pos, b.readVarInt());
+                surfaces.put(pos, b.readFloat());
+            }
+            return new SyncAllS2C(dim, faces, surfaces);
         }
         static void handle(SyncAllS2C m, Supplier<NetworkEvent.Context> ctx) {
-            SeatClientCache.replaceDimension(m.dimKey, m.faces);
+            SeatClientCache.replaceDimension(m.dimKey, m.faces, m.surfaces);
         }
     }
 
     // ---- S2C: one seat added, rotated or removed (facing -1 means removed) --
 
-    public record SyncOneS2C(String dimKey, long posLong, int facing) {
+    public record SyncOneS2C(String dimKey, long posLong, int facing, float surface) {
         static void encode(SyncOneS2C m, FriendlyByteBuf b) {
             b.writeUtf(m.dimKey);
             b.writeLong(m.posLong);
             b.writeVarInt(m.facing);
+            b.writeFloat(m.surface);
         }
         static SyncOneS2C decode(FriendlyByteBuf b) {
-            return new SyncOneS2C(b.readUtf(), b.readLong(), b.readVarInt());
+            return new SyncOneS2C(b.readUtf(), b.readLong(), b.readVarInt(), b.readFloat());
         }
         static void handle(SyncOneS2C m, Supplier<NetworkEvent.Context> ctx) {
             if (m.facing < 0) SeatClientCache.clear(m.dimKey, m.posLong);
-            else SeatClientCache.set(m.dimKey, m.posLong, m.facing);
+            else SeatClientCache.set(m.dimKey, m.posLong, m.facing, m.surface);
         }
     }
 
@@ -123,20 +130,22 @@ public final class SeatNetwork {
         if (data == null) return;
 
         Map<Long, Integer> faces = new HashMap<>();
+        Map<Long, Float> surfaces = new HashMap<>();
         for (Map.Entry<Long, SeatRecord> e : data.bucket(level).entrySet()) {
             faces.put(e.getKey(), e.getValue().normalizedFacing());
+            surfaces.put(e.getKey(), e.getValue().seatSurface());
         }
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new SyncAllS2C(SeatData.dimKey(level), faces));
+                new SyncAllS2C(SeatData.dimKey(level), faces, surfaces));
     }
 
-    public static void broadcastSet(ServerLevel level, BlockPos pos, int facing) {
+    public static void broadcastSet(ServerLevel level, BlockPos pos, int facing, float surface) {
         CHANNEL.send(PacketDistributor.DIMENSION.with(level::dimension),
-                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), facing));
+                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), facing, surface));
     }
 
     public static void broadcastClear(ServerLevel level, BlockPos pos) {
         CHANNEL.send(PacketDistributor.DIMENSION.with(level::dimension),
-                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), -1));
+                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), -1, 0.0F));
     }
 }

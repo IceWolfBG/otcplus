@@ -2,8 +2,11 @@ package com.icewolf.otcplus.review;
 
 import com.icewolf.otcplus.review.ReviewBook.Visit;
 import com.icewolf.otcplus.seat.SeatHeight;
+import com.icewolf.otcplus.seat.SeatSurfaceEstimator;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
 
 /** Deterministic checks using the production clock, books and NBT codecs. */
 public final class ReviewCheck {
@@ -21,7 +24,7 @@ public final class ReviewCheck {
             Visit skipped = start(book, "skipped", 1, sec);
             assert book.finish(skipped, true) == 0 && book.order("skipped") == null;
         }
-        assert book.save(new CompoundTag()).getList("shops", 10).isEmpty();
+        assert book.save(new CompoundTag()).getList("shops", 10).size() == 1;
         Visit neutral = start(book, "neutral", 1, 131);
         assert book.finish(neutral, true) == 3 && book.finish(neutral, true) == 0;
         assert book.finish(start(book, "low", 1, 212), true) == 2;
@@ -41,6 +44,48 @@ public final class ReviewCheck {
         assert saved.finish(saved.guest(shortOrder.guest), true) == 0;
         assert saved.history(17).positive == 0 && saved.history(17).points == 0;
         System.out.println("Machine expiry, four-star boundary, walk-in persistence and no phantom reviews passed");
+    }
+
+    private static void checkDecorSnapshot() {
+        var none = DecorSnapshot.fromScores(0, 0, 0, 0, 0);
+        assert none.patienceBonus() == 0 && none.moodBonus() == 0
+                && none.tipBonus() == 0 && none.decayReduction() == 0 && none.mealBonus() == 0;
+
+        var full = DecorSnapshot.fromScores(100, 100, 100, 100, 100);
+        assert full.patienceBonus() == 17 && full.moodBonus() == 10
+                && full.tipBonus() == 17 && full.decayReduction() == 18 && full.mealBonus() == 28;
+
+        var timeoutWithoutDecor = new ServiceTime(0, 0, 12000, 1, true).timeout(false);
+        var timeoutWithDecor = new ServiceTime(0, 0, 12000, 1, true, 0, 0, 20, 50).timeout(false);
+        assert timeoutWithoutDecor == timeoutWithDecor;
+        assert new ServiceTime(0, 0, 12000, 1, true, 0, 0, 20, 50).percent(0) == 120;
+
+        var history = new ReviewBook.History();
+        for (int i = 0; i < 64; i++) history.recordDecor(full);
+        assert history.decorSamples() == 64 && history.decorTrafficPercent() == 10;
+        assert history.trafficPercent() == 110;
+
+        var balanced = new ReviewBook.History();
+        var sixty = new DecorSnapshot(60, 60, 60, 60, 60, 0, 0, 0, 0, 0);
+        for (int i = 0; i < 64; i++) balanced.recordDecor(sixty);
+        assert balanced.decorTotal() == 300 && balanced.decorTrafficPercent() == 10;
+        balanced.recordDecor(none);
+        assert balanced.decorSamples() == 64 && balanced.decorTrafficPercent() < 10;
+
+        var focused = new ReviewBook.History();
+        var threeMax = new DecorSnapshot(100, 100, 100, 0, 0, 0, 0, 0, 0, 0);
+        for (int i = 0; i < 64; i++) focused.recordDecor(threeMax);
+        assert focused.decorTotal() == 300 && focused.decorTrafficPercent() == 10;
+
+        var partial = new ReviewBook.History();
+        var half = new DecorSnapshot(50, 50, 50, 50, 50, 0, 0, 0, 0, 0);
+        for (int i = 0; i < 64; i++) partial.recordDecor(half);
+        assert partial.decorTotal() == 250 && partial.decorTrafficPercent() == 8;
+
+        var fresh = new ReviewBook.History();
+        fresh.recordDecor(threeMax);
+        assert fresh.decorTrafficPercent() == 1;
+        System.out.println("Decoration snapshots, local effects, timeout protection and traffic sampling passed");
     }
 
     private static final class TestCamera extends net.minecraft.client.Camera {
@@ -88,19 +133,21 @@ public final class ReviewCheck {
         assert saved.buy(8, 12900, 12960, cost -> cost == 150);
         assert restored.history(18).value(Offer.CARE) == 0;
         assert Benefits.read(new CompoundTag()).equals(Benefits.NONE);
-        var full = new Benefits(45,5,15,20,true,true,0);
-        var banquet = new Benefits(0,5,0,0,false,false,0);
+        var full = new Benefits(45,5,15,20,true,true,0,0);
+        var banquet = new Benefits(0,5,0,0,false,false,0,0);
         for (int portions=1; portions<=36; portions++) {
             int extra = Math.min(4,(portions-1)/6)*10;
             assert banquet.percent(portions) == extra;
-            assert full.adjusted(100,portions,10) == 100 + Math.min(75,45+extra);
+            assert full.adjusted(100,portions,10) == 100 + Math.min(ReviewConfig.mealCap(),45+extra);
         }
         assert full.adjusted(Integer.MAX_VALUE-100,36,20) == Integer.MAX_VALUE-20;
         assert full.adjusted(0,36,10) == 0;
         assert Math.abs(full.chance(.2,3)-.40) < 1e-9 && Math.abs(full.chance(.2,4)-.55) < 1e-9;
         assert full.chance(.95,5) == 1;
+        var warm = new Benefits(0,0,0,0,false,false,0,17);
+        assert warm.chance(.2,3) == .2 && warm.bonusTip(100) == 117 && warm.bonusTip(3) == 4;
         int sum = 0;
-        for (int roll=0; roll<100; roll++) sum += new Benefits(5,0,0,0,false,false,roll).adjusted(1,1,0);
+        for (int roll=0; roll<100; roll++) sum += new Benefits(5,0,0,0,false,false,roll,0).adjusted(1,1,0);
         assert sum == 105;
         guest.benefits = full;
         assert restored.serve(guest,1100) && saved.points == 0;
@@ -255,6 +302,24 @@ public final class ReviewCheck {
             }
         }
         assert ReviewNameplate.mark(0) == -22 && ReviewNameplate.mark(100) == 22;
+
+        var stool = Shapes.or(
+                Shapes.create(new AABB(5/16D, 0, 5/16D, 11/16D, 2/16D, 11/16D)),
+                Shapes.create(new AABB(7/16D, 1/16D, 7/16D, 9/16D, 12/16D, 9/16D)),
+                Shapes.create(new AABB(2/16D, 12/16D, 3/16D, 14/16D, 15/16D, 14/16D)),
+                Shapes.create(new AABB(2/16D, 15/16D, 11/16D, 14/16D, 21/16D, 14/16D)));
+        assert Math.abs(SeatSurfaceEstimator.estimate(stool) - 0.9375F) < 1.0E-6F;
+        var sofa = Shapes.or(
+                Shapes.create(new AABB(0, 0, 0, 1, 8/16D, 1)),
+                Shapes.create(new AABB(0, 8/16D, 11/16D, 1, 18/16D, 1)));
+        assert Math.abs(SeatSurfaceEstimator.estimate(sofa) - 0.5F) < 1.0E-6F;
+        var kitchenChair = Shapes.or(
+                Shapes.create(new AABB(2/16D, 0, 2/16D, 14/16D, 9/16D, 14/16D)),
+                Shapes.create(new AABB(2/16D, 0, 12/16D, 14/16D, 19/16D, 14/16D)));
+        assert Math.abs(SeatSurfaceEstimator.estimate(kitchenChair) - 0.5625F) < 1.0E-6F;
+        assert Math.abs(SeatSurfaceEstimator.estimate(
+                Shapes.create(new AABB(0.25D, 0, 0.25D, 0.75D, 0.375D, 0.75D))) - 0.375F) < 1.0E-6F;
+        assert SeatSurfaceEstimator.estimate(Shapes.empty()) == 0.5625F;
         assert ReviewNameplate.mark(50) == 0 && ReviewNameplate.mark(60) < ReviewNameplate.mark(80);
         assert ReviewNameplate.starAlpha(45) == 255 && ReviewNameplate.starAlpha(60) == 0;
         assert ReviewNameplate.detail(1200,false,100).equals("1:00");
@@ -358,6 +423,7 @@ public final class ReviewCheck {
         checkMaidTraining();
         assert ReviewCheck.class.desiredAssertionStatus();
         checkMachineTimeouts();
+        checkDecorSnapshot();
         checkPoints();
         checkSeatAndDisplay();
         checkDirectory();
@@ -446,9 +512,9 @@ public final class ReviewCheck {
         assert !h.buy(-1, 1, 994, cost -> true);
         assert h.points == 71 && h.positive == 32 && h.average() == 5;
         Visit improved = start(saved, "", 0, 600);
-        assert early.time.patience() == 0 && improved.time.patience() == 20;
+        assert early.time.patience() == 0 && improved.time.patience() == 19;
         assert saved.greet(improved, "new", 1100, 6, 13000);
-        assert improved.time.best() == 165*24 && improved.time.deadline() == 13000;
+        assert improved.time.best() == 3927 && improved.time.deadline() == 13000;
         assert improved.time.goodThreshold() == 58;
         var after = new ReviewBook();
         after.read(saved.save(new CompoundTag()));
@@ -456,7 +522,7 @@ public final class ReviewCheck {
         assert after.order("early").time.patience() == 0;
         assert after.history(17).points == 71 && after.history(17).value(Offer.TEA) == 12992;
         var later = h.onArrival(new ServiceTime(12992, 12992, 24992, 36, true));
-        assert later.patience() == 5 && later.best() == 9600;
+        assert later.patience() == 4 && later.best() == 9600;
         assert !h.buy(0, 2, 13000, cost -> true);
         assert Offer.COMFORT.coins(5) == 0 && Offer.REGULAR.coins(5) == 0;
         checkRegularUpgrade();

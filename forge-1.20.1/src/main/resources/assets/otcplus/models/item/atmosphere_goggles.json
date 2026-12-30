@@ -1,0 +1,19 @@
+{
+  "loader": "forge:separate_transforms",
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "otcplus:item/atmosphere_goggles",
+    "particle": "otcplus:item/atmosphere_goggles"
+  },
+  "base": {
+    "parent": "minecraft:item/generated",
+    "textures": {
+      "layer0": "otcplus:item/atmosphere_goggles"
+    }
+  },
+  "perspectives": {
+    "head": {
+      "parent": "otcplus:item/goggles_worn"
+    }
+  }
+}

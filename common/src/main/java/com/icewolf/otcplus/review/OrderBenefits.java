@@ -44,7 +44,7 @@ public final class OrderBenefits {
         var v = visit(world, order);
         if (v == null) return original;
         int stars = v.benefits.service() == 0 ? 0 : v.time.stars(world.getGameTime());
-        return v.benefits.chance(original, stars);
+        return Reviews.marketQualityChance(world, v.shop, v.benefits.chance(original, stars));
     }
 
     // The two optional settlement paths each roll their own tip outside TakeoutBagItem.
@@ -55,6 +55,15 @@ public final class OrderBenefits {
         if (world.random.nextDouble() >= rate) return 0;
         int min = raining ? cfg.rainTipMin : cfg.tipMin;
         int max = raining ? cfg.rainTipMax : cfg.tipMax;
-        return min + world.random.nextInt(Math.max(1, max - min + 1));
+        int tip = min + world.random.nextInt(Math.max(1, max - min + 1));
+        var v = visit(world, order);
+        return v == null ? tip : v.benefits.bonusTip(tip);
+    }
+
+    // TakeoutBagItem rolls its tip directly from ModConfig min/max; scale those bounds by
+    // the guest's warmth bonus so the rolled amount, chat report and receipt all agree.
+    public static int tipBound(ServerLevel world, CompoundTag order, int bound) {
+        var v = visit(world, order);
+        return v == null ? bound : v.benefits.bonusTip(bound);
     }
 }

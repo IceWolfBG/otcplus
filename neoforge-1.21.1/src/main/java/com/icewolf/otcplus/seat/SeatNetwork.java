@@ -31,7 +31,7 @@ public final class SeatNetwork {
 
     // ---- S2C: full list for one dimension ----------------------------------
 
-    public record SyncAllS2C(String dimKey, Map<Long, Integer> faces) implements CustomPacketPayload {
+    public record SyncAllS2C(String dimKey, Map<Long, Integer> faces, Map<Long, Float> surfaces) implements CustomPacketPayload {
         public static final Type<SyncAllS2C> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(OtcPlus.MOD_ID, "seat_sync_all"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncAllS2C> CODEC =
@@ -43,21 +43,25 @@ public final class SeatNetwork {
             for (Map.Entry<Long, Integer> e : msg.faces.entrySet()) {
                 buf.writeLong(e.getKey());
                 buf.writeVarInt(e.getValue());
+                buf.writeFloat(msg.surfaces.getOrDefault(e.getKey(), SeatRecord.DEFAULT_SURFACE));
             }
         }
 
         private static SyncAllS2C decode(RegistryFriendlyByteBuf buf) {
             String dim = buf.readUtf();
             int count = buf.readVarInt();
-            Map<Long, Integer> map = new HashMap<>();
+            Map<Long, Integer> faces = new HashMap<>();
+            Map<Long, Float> surfaces = new HashMap<>();
             for (int i = 0; i < count; i++) {
-                map.put(buf.readLong(), buf.readVarInt());
+                long pos = buf.readLong();
+                faces.put(pos, buf.readVarInt());
+                surfaces.put(pos, buf.readFloat());
             }
-            return new SyncAllS2C(dim, map);
+            return new SyncAllS2C(dim, faces, surfaces);
         }
 
         private static void handle(SyncAllS2C msg, IPayloadContext ctx) {
-            ctx.enqueueWork(() -> SeatClientCache.replaceDimension(msg.dimKey, msg.faces));
+            ctx.enqueueWork(() -> SeatClientCache.replaceDimension(msg.dimKey, msg.faces, msg.surfaces));
         }
 
         @Override
@@ -68,7 +72,7 @@ public final class SeatNetwork {
 
     // ---- S2C: one seat added, rotated or removed (facing -1 means removed) --
 
-    public record SyncOneS2C(String dimKey, long posLong, int facing) implements CustomPacketPayload {
+    public record SyncOneS2C(String dimKey, long posLong, int facing, float surface) implements CustomPacketPayload {
         public static final Type<SyncOneS2C> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(OtcPlus.MOD_ID, "seat_sync_one"));
         public static final StreamCodec<RegistryFriendlyByteBuf, SyncOneS2C> CODEC =
@@ -78,10 +82,11 @@ public final class SeatNetwork {
             buf.writeUtf(msg.dimKey);
             buf.writeLong(msg.posLong);
             buf.writeVarInt(msg.facing);
+            buf.writeFloat(msg.surface);
         }
 
         private static SyncOneS2C decode(RegistryFriendlyByteBuf buf) {
-            return new SyncOneS2C(buf.readUtf(), buf.readLong(), buf.readVarInt());
+            return new SyncOneS2C(buf.readUtf(), buf.readLong(), buf.readVarInt(), buf.readFloat());
         }
 
         private static void handle(SyncOneS2C msg, IPayloadContext ctx) {
@@ -89,7 +94,7 @@ public final class SeatNetwork {
                 if (msg.facing < 0) {
                     SeatClientCache.clear(msg.dimKey, msg.posLong);
                 } else {
-                    SeatClientCache.set(msg.dimKey, msg.posLong, msg.facing);
+                    SeatClientCache.set(msg.dimKey, msg.posLong, msg.facing, msg.surface);
                 }
             });
         }
@@ -103,7 +108,7 @@ public final class SeatNetwork {
     // ---- registration / send helpers ---------------------------------------
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("4");
+        var registrar = event.registrar("5");
         registrar.playToServer(Edit.TYPE, Edit.CODEC, (m, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player)
                 Reviews.edit(player, m.menu, m.shop, m.action, m.expected, m.fund, m.personal, m.currency);
@@ -158,19 +163,21 @@ public final class SeatNetwork {
         if (data == null) return;
 
         Map<Long, Integer> faces = new HashMap<>();
+        Map<Long, Float> surfaces = new HashMap<>();
         for (Map.Entry<Long, SeatRecord> e : data.bucket(level).entrySet()) {
             faces.put(e.getKey(), e.getValue().normalizedFacing());
+            surfaces.put(e.getKey(), e.getValue().seatSurface());
         }
-        PacketDistributor.sendToPlayer(player, new SyncAllS2C(SeatData.dimKey(level), faces));
+        PacketDistributor.sendToPlayer(player, new SyncAllS2C(SeatData.dimKey(level), faces, surfaces));
     }
 
-    public static void broadcastSet(ServerLevel level, BlockPos pos, int facing) {
+    public static void broadcastSet(ServerLevel level, BlockPos pos, int facing, float surface) {
         PacketDistributor.sendToPlayersInDimension(level,
-                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), facing));
+                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), facing, surface));
     }
 
     public static void broadcastClear(ServerLevel level, BlockPos pos) {
         PacketDistributor.sendToPlayersInDimension(level,
-                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), -1));
+                new SyncOneS2C(SeatData.dimKey(level), pos.asLong(), -1, 0.0F));
     }
 }

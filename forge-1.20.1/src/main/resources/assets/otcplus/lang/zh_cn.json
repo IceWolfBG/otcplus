@@ -4,6 +4,11 @@
   "item.otcplus.seat_marker.tip.use": "手持右键其他模组的椅子：登记为餐厅座位",
   "item.otcplus.seat_marker.tip.rotate": "再次右键：旋转座位朝向",
   "item.otcplus.seat_marker.tip.clear": "潜行右键：取消登记",
+  "item.otcplus.atmosphere_goggles": "氛围护目镜",
+  "item.otcplus.atmosphere_goggles.tip.hold": "按住 [Shift] 可查看详情",
+  "item.otcplus.atmosphere_goggles.tip.use": "佩戴后显示附近座位的氛围均值",
+  "item.otcplus.atmosphere_goggles.tip.inspect": "准星指向座位：显示五维氛围与对应效果",
+  "item.otcplus.atmosphere_goggles.tip.traffic": "五维氛围总分达到 300 即满氛围客流",
 
   "otcplus.seat.registered": "已登记 %s 为餐厅座位",
   "otcplus.seat.removed": "已取消 %s 的座位登记",

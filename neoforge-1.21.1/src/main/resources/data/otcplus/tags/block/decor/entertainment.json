@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "minecraft:jukebox", "required": false},
+    {"id": "minecraft:note_block", "required": false},
+    {"id": "minecraft:bell", "required": false},
+    {"id": "minecraft:bookshelf", "required": false},
+    {"id": "minecraft:chiseled_bookshelf", "required": false}
+  ]
+}

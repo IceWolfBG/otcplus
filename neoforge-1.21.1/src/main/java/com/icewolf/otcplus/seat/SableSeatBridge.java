@@ -108,6 +108,25 @@ public final class SableSeatBridge {
         return last != null ? last : plotPoint;
     }
 
+    /**
+     * Plot-space position corresponding to an entity's world position. On the client the local
+     * player stays in world coordinates while the ship's blocks live in plot coordinates, so
+     * client-side block scans must anchor around this converted position instead.
+     */
+    public static Vec3 toPlotPosition(Level level, net.minecraft.world.entity.Entity entity, Vec3 world) {
+        try {
+            SubLevel subLevel = dev.ryanhcode.sable.Sable.HELPER.getTrackingOrVehicleSubLevel(entity);
+            if (subLevel == null || subLevel.isRemoved()) return world;
+            Vec3 plot = subLevel.logicalPose().transformPositionInverse(world);
+            if (plot != null
+                    && Double.isFinite(plot.x) && Double.isFinite(plot.y) && Double.isFinite(plot.z)) {
+                return plot;
+            }
+        } catch (Throwable ignored) {
+        }
+        return world;
+    }
+
     public static BlockPos toWorldPosition(Level level, BlockPos pos) {
         Vec3 plot = new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
         Vec3 world = project(level, pos, plot);

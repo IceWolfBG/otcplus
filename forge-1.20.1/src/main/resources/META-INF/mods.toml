@@ -37,3 +37,10 @@ This mod is not affiliated with or endorsed by the original Order To Cook author
     versionRange="[1.3.6,1.4.0)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="curios"
+    mandatory=false
+    versionRange="[5.0.0,)"
+    ordering="AFTER"
+    side="BOTH"

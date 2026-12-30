@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "minecraft:enchanting_table", "required": false},
+    {"id": "minecraft:beacon", "required": false},
+    {"id": "minecraft:amethyst_block", "required": false},
+    {"id": "minecraft:quartz_block", "required": false},
+    {"id": "#another_furniture:grandfather_clocks", "required": false}
+  ]
+}

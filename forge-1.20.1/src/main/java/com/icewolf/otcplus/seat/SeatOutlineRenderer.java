@@ -4,6 +4,7 @@ import com.icewolf.otcplus.OtcPlus;
 import com.icewolf.otcplus.item.OtcPlusItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
@@ -30,6 +31,7 @@ public final class SeatOutlineRenderer {
     private static final ResourceLocation WHITE = new ResourceLocation("minecraft", "textures/misc/white.png");
     private static final float THICKNESS = 0.075F;
     private static final float[] COLOR = {0.25F, 0.95F, 0.45F, 1.0F};
+    private static final float[] ARROW_COLOR = {1.0F, 0.80F, 0.16F, 1.0F};
     private static final double RANGE_SQR = 32.0D * 32.0D;
 
     private SeatOutlineRenderer() {}
@@ -47,26 +49,74 @@ public final class SeatOutlineRenderer {
         if (player == null || mc.level == null) return;
         if (!holdingMarker(player)) return;
 
-        Map<Long, Integer> entries = SeatClientCache.entries(SeatData.dimKey(mc.level));
+        String dimKey = SeatData.dimKey(mc.level);
+        Map<Long, Integer> entries = SeatClientCache.entries(dimKey);
         if (entries.isEmpty()) return;
 
-        Vec3 cameraOffset = event.getCamera().getPosition().reverse();
+        Vec3 cameraPos = event.getCamera().getPosition();
+        Vec3 cameraOffset = cameraPos.reverse();
+        Vec3 look = new Vec3(event.getCamera().getLookVector());
         Vec3 playerPos = player.position();
         PoseStack poseStack = event.getPoseStack();
         VertexConsumer consumer = mc.renderBuffers().bufferSource().getBuffer(RenderType.entitySolid(WHITE));
 
-        for (Long posLong : entries.keySet()) {
+        for (Map.Entry<Long, Integer> entry : entries.entrySet()) {
+            long posLong = entry.getKey();
             BlockPos pos = BlockPos.of(posLong);
             // A world seat whose block is gone is stale: the removal packet may not have arrived
             // yet, or the block was removed by something that never fires a break event.
             if (pos.distToCenterSqr(playerPos) > RANGE_SQR) continue;
             if (!mc.level.hasChunkAt(pos) || mc.level.getBlockState(pos).isAir()) continue;
+            Vec3 seatCenter = new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+            if (behindCamera(cameraPos, look, seatCenter)) continue;
 
             poseStack.pushPose();
             poseStack.translate(cameraOffset.x, cameraOffset.y, cameraOffset.z);
             renderThickAABB(poseStack, consumer, new AABB(pos).inflate(0.002D), THICKNESS, COLOR);
             poseStack.popPose();
+
+            // Flat arrow floating one block above the seat block, pointing where the customer will face.
+            // A fixed block-local height keeps every seat's arrow level even when chair models differ.
+            poseStack.pushPose();
+            poseStack.translate(cameraOffset.x + pos.getX() + 0.5D,
+                    cameraOffset.y + pos.getY(), cameraOffset.z + pos.getZ() + 0.5D);
+            renderArrow(poseStack, consumer, entry.getValue());
+            poseStack.popPose();
         }
+    }
+
+    /** Arrow in the seat's local space: origin at the block's bottom centre, forward is +Z. */
+    private static void renderArrow(PoseStack poseStack, VertexConsumer consumer, int facing) {
+        poseStack.pushPose();
+        poseStack.translate(0.0D, 1.02D, 0.0D);
+        // Local +Z maps to EAST (+X) at +90 deg, so negative facing*90 gives S/W/N/E for 0..3.
+        poseStack.mulPose(Axis.YP.rotationDegrees(-(facing & 3) * 90.0F));
+
+        float top = 0.06F;
+        // Shaft runs from slightly behind the seat centre toward the front edge.
+        solidBox(poseStack, consumer, -0.045D, 0.0D, -0.17D, 0.045D, top, 0.23D, ARROW_COLOR);
+
+        // Two angled wings form the arrowhead pointing along +Z.
+        poseStack.pushPose();
+        poseStack.translate(-0.0725D, 0.0D, 0.30D);
+        poseStack.mulPose(Axis.YP.rotationDegrees(36.0F));
+        solidBox(poseStack, consumer, -0.045D, 0.0D, -0.13D, 0.045D, top, 0.13D, ARROW_COLOR);
+        poseStack.popPose();
+
+        poseStack.pushPose();
+        poseStack.translate(0.0725D, 0.0D, 0.30D);
+        poseStack.mulPose(Axis.YP.rotationDegrees(-36.0F));
+        solidBox(poseStack, consumer, -0.045D, 0.0D, -0.13D, 0.045D, top, 0.13D, ARROW_COLOR);
+        poseStack.popPose();
+
+        poseStack.popPose();
+    }
+
+    private static boolean behindCamera(Vec3 eye, Vec3 look, Vec3 target) {
+        double dx = target.x - eye.x, dy = target.y - eye.y, dz = target.z - eye.z;
+        double distSqr = dx * dx + dy * dy + dz * dz;
+        if (distSqr <= 1.0E-6D) return false;
+        return dx * look.x + dy * look.y + dz * look.z < -0.15D * Math.sqrt(distSqr);
     }
 
     private static boolean holdingMarker(Player player) {

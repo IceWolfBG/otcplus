@@ -16,7 +16,7 @@ final class ManualIndex {
 
     static final List<Item> UPGRADES = List.of(
             entry(Offer.COMFORT, "舒适等候", "顾客等候时更有耐心。", "订单到期时间不变。",
-                    "耐心基准", level -> "+" + level*5 + "%"),
+                    "耐心基准", level -> "+" + level*ReviewConfig.comfortPerLevel() + "%"),
             entry(Offer.REGULAR, "熟客关系", "每级降低满意度门槛", "四星降 2 点，五星降 1 点",
                     "四星门槛", level -> (ServiceTime.BASE_GOOD_THRESHOLD - ServiceTime.GOODWILL_STEP*level) + "%"),
             entry(Offer.BRAND, "品牌价值", "提升新客的餐费收入。", "不放大小费和额外奖励。",

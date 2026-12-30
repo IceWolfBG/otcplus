@@ -1,6 +1,11 @@
 {
   "block.otcplus.cash_register": "Vintage Cash Register",
   "item.otcplus.seat_marker": "Seat Tag",
+  "item.otcplus.atmosphere_goggles": "Atmosphere Goggles",
+  "item.otcplus.atmosphere_goggles.tip.hold": "Hold [Shift] for details",
+  "item.otcplus.atmosphere_goggles.tip.use": "Wear to see the average atmosphere score of nearby seats",
+  "item.otcplus.atmosphere_goggles.tip.inspect": "Aim at a seat for the five-score breakdown and effects",
+  "item.otcplus.atmosphere_goggles.tip.traffic": "Atmosphere traffic is maxed at a total five-score of 300",
   "item.otcplus.seat_marker.tip.use": "Right-click a chair from another mod to tag it as a restaurant seat",
   "item.otcplus.seat_marker.tip.rotate": "Right-click again to rotate the seat direction",
   "item.otcplus.seat_marker.tip.clear": "Sneak + right-click to clear the tag",

@@ -61,8 +61,9 @@ public final class SeatActions {
 
         ResourceLocation id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         float surface = SeatLookup.seatSurface(state);
-        data.put(level, pos, new SeatRecord(id, state.getBlock(), facingOf(state), surface));
-        SeatNetwork.broadcastSet(level, pos, facingOf(state));
+        int facing = facingOf(state);
+        data.put(level, pos, new SeatRecord(id, state.getBlock(), facing, surface));
+        SeatNetwork.broadcastSet(level, pos, facing, surface);
 
         feedback(player, "otcplus.seat.registered", state.getBlock().getName());
         return true;
@@ -102,7 +103,7 @@ public final class SeatActions {
 
         int next = (record.normalizedFacing() + 1) & 3;
         data.put(level, pos, record.withFacing(next));
-        SeatNetwork.broadcastSet(level, pos, next);
+        SeatNetwork.broadcastSet(level, pos, next, record.seatSurface());
 
         feedback(player, "otcplus.seat.facing", directionName(next));
         return true;

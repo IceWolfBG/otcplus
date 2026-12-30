@@ -57,6 +57,12 @@ final class ManualScreen extends ManualInput {
         }
     }
 
+    static final int BUTTON_WIDTH = 60, BUTTON_HEIGHT = 20;
+
+    static int buttonX(OrderMachineScreen screen) { return Math.max(1, screen.oc$getGuiLeft() - 64); }
+
+    static int buttonY(OrderMachineScreen screen) { return screen.oc$getGuiTop() + 20; }
+
     static Button button(OrderMachineScreen screen) {
         return Button.builder(Component.literal("经营手册"), b -> {
             int id = screen.getMenu().containerId;
@@ -65,7 +71,7 @@ final class ManualScreen extends ManualInput {
             manual.sent = true;
             Minecraft.getInstance().pushGuiLayer(manual);
             SeatNetwork.edit(new SeatNetwork.Edit(id, 0, -1, 0, 0, 0, ""));
-        }).bounds(Math.max(1, screen.oc$getGuiLeft() - 64), screen.oc$getGuiTop() + 20, 60, 20).build();
+        }).bounds(buttonX(screen), buttonY(screen), BUTTON_WIDTH, BUTTON_HEIGHT).build();
     }
 
     private ManualScreen(int menu) {
@@ -223,7 +229,7 @@ final class ManualScreen extends ManualInput {
             boolean running = timeLeft(item) > 0;
             label(g, running ? "剩余时间" : "持续时间", 166, 88, 57, .93f, MUTED, true);
             label(g, running ? remaining(item) : "10:00", 166, 101, 57, 1.1f, GREEN, true);
-            int bonus = 5*data.getInt("comfort") + (running ? 15 : 0);
+            int bonus = ReviewConfig.comfortPerLevel()*data.getInt("comfort") + (running ? 15 : 0);
             label(g, item.metric(), 229, 88, 57, .93f, MUTED, true);
             label(g, item.valueAt().apply(bonus), 229, 101, 57, 1.1f, GREEN, true);
             g.fill(225, 89, 226, 111, 0xFFCEAA74);
@@ -292,8 +298,8 @@ final class ManualScreen extends ManualInput {
         String title = !problem.isEmpty() ? problem : confirm ? "确认购买" : item.timed() ? (item.id() == Offer.TEA.id ? "开始供应" : "开启增益") : "升至 " + (data.getInt(item.key())+1) + " 级";
         label(g, title, 170, 146, 112, 1.04f, problem.isEmpty() ? LIGHT : MUTED, true);
         String hint = confirm ? "取消" : noticeTicks > 0 ? notice : switch (Offer.find(item.id())) {
-            case COMFORT, TEA -> "耐心加成上限 +40%";
-            case BRAND, BANQUET, CHEF -> "餐费加成合计上限 +75%";
+            case COMFORT, TEA -> "耐心加成上限 +" + ReviewConfig.patienceCap() + "%";
+            case BRAND, BANQUET, CHEF -> "餐费加成合计上限 +" + ReviewConfig.mealCap() + "%";
             case SERVICE, CARE -> "小费概率最高 100%";
             case REPUTATION, TREND -> "五星额外好评点可叠加";
             case WELCOME -> "每位散客仅生效一次";

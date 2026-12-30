@@ -33,8 +33,8 @@ Both versions include dine-in ratings, restaurant upgrades and a cash register f
 
 | Minecraft | Loader | Jar |
 |---|---|---|
-| 1.20.1 | Forge | `otcplus-1.20.1-forge-1.2.0.jar` |
-| 1.21.1 | NeoForge | `otcplus-1.21.1-neoforge-1.2.0.jar` |
+| 1.20.1 | Forge | `otcplus-1.20.1-forge-1.3.0.jar` |
+| 1.21.1 | NeoForge | `otcplus-1.21.1-neoforge-1.3.0.jar` |
 
 两个版本都包含座位铭牌和收银机。请在客户端和服务端使用相同版本，安装对应加载器的《下单了》1.3.6 至 1.4.0 之前的兼容版本。
 

@@ -23,6 +23,8 @@ public record ReviewFrame(String dimension, int entity, UUID uuid, ServiceTime t
         b.writeBoolean(time.urgent());
         b.writeByte(time.patience());
         b.writeByte(time.goodwill());
+        b.writeByte(time.decorBeauty());
+        b.writeByte(time.decorEntertainment());
         b.writeByte(status);
         b.writeDouble(x);
         b.writeDouble(y);
@@ -32,7 +34,7 @@ public record ReviewFrame(String dimension, int entity, UUID uuid, ServiceTime t
     public static ReviewFrame read(FriendlyByteBuf b) {
         return new ReviewFrame(b.readUtf(), b.readVarInt(), b.readUUID(),
                 new ServiceTime(b.readLong(), b.readLong(), b.readLong(), b.readVarInt(), b.readBoolean(),
-                        b.readUnsignedByte(), b.readUnsignedByte()),
+                        b.readUnsignedByte(), b.readUnsignedByte(), b.readUnsignedByte(), b.readUnsignedByte()),
                 b.readByte(), b.readDouble(), b.readDouble(), b.readDouble());
     }
 }

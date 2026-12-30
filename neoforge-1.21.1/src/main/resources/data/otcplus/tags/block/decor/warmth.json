@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "minecraft:lantern", "required": false},
+    {"id": "minecraft:soul_lantern", "required": false},
+    {"id": "#minecraft:candles", "required": false},
+    {"id": "#minecraft:candle_cakes", "required": false},
+    {"id": "minecraft:campfire", "required": false},
+    {"id": "minecraft:soul_campfire", "required": false},
+    {"id": "#another_furniture:lamps", "required": false},
+    {"id": "#kaleidoscope_tavern:string_lights", "required": false}
+  ]
+}

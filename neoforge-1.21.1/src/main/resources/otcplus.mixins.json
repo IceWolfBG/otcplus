@@ -18,8 +18,10 @@
     "review.GuestVisits",
     "review.MaidPackaging",
     "review.MachineVisits",
+    "review.StarTraffic",
     "review.EarlyPlate",
-    "review.VillagerVisits"
+    "review.VillagerVisits",
+    "review.DecorSectionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

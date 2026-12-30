@@ -44,6 +44,8 @@ dependencies {
     compileOnly files('libs/ordertocook.jar')
     // OTC block entities implement GeoBlockEntity; GeckoLib needed to resolve supertypes at compile time
     compileOnly files('libs/geckolib.jar')
+    // Optional Curios API used for the head curio slot and its worn renderer.
+    compileOnly files('libs/curios.jar')
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
@@ -85,6 +87,16 @@ tasks.named('jar', Jar) {
                 'MixinConfigs'            : 'otcplus.mixins.json'
         ])
     }
+}
+
+// Forge runtime jars must be remapped from official names to SRG names before they are
+// copied to a game instance or published. The normal `jar` task is intentionally kept as
+// the development artifact. Use `releaseJar` for a distributable/test-install artifact.
+tasks.register('releaseJar', Copy) {
+    dependsOn tasks.named('reobfJar')
+    from(layout.buildDirectory.file('reobfJar/output.jar'))
+    into(layout.buildDirectory.dir('libs'))
+    rename { "${mod_id}-${minecraft_version}-forge-${mod_version}.jar" }
 }
 
 tasks.withType(JavaCompile).configureEach {

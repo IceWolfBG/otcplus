@@ -39,6 +39,10 @@ public final class Reviews {
         tag.putBoolean("maidTab", MaidUpgrades.available());
         tag.putInt("shop", shop);
         tag.putString("text", h.summary());
+        tag.putInt("starTrafficPct", h.starTrafficPercent());
+        tag.putInt("trafficPct", h.trafficPercent());
+        tag.putInt("decorStage", h.decorStage(machine.snapshotStats().level()));
+        tag.putInt("starQualityPct", h.marketQualityPercent());
         tag.putString("notice", notice);
         if (shop > 0 && owner(player, machine)) {
             tag.putBoolean("owner", true);
@@ -155,6 +159,20 @@ public final class Reviews {
         return count;
     }
 
+    /** Applies the per-restaurant star traffic modifier to OTC's walk-in roll. */
+    public static double walkInChance(ServerLevel world, BlockPos machinePos, double base) {
+        int shop = restaurant(world, machinePos);
+        if (shop <= 0) return base;
+        return Math.max(0.0, Math.min(1.0,
+                base * ReviewData.get(world).book.history(shop).trafficMultiplier()));
+    }
+
+    /** Applies the market-quality modifier to a probability used during settlement. */
+    public static double marketQualityChance(ServerLevel world, int shop, double base) {
+        if (shop <= 0) return base;
+        return ReviewData.get(world).book.history(shop).marketQualityChance(base);
+    }
+
     public static void adjusted(ServerLevel world, CompoundTag order) {
         var generated = ReviewData.get(world).generated;
         String id = order.getString(ModConstants.NBT_ORDER_ID);
@@ -177,8 +195,28 @@ public final class Reviews {
                 new ServiceTime(now, now, expiry, count, nbt.getBoolean(ModConstants.NBT_URGENT))));
     }
 
+    private static final String CHAIR_SEAT_TAG = "otc_chair_seat_pos:";
+    private static final String CHAIR_CUSTOMER_TAG = "otc_chair_customer_pos:";
+
+    /** The chair block the customer is seated on, read from OTC's own seating tags. */
+    private static BlockPos chairSeat(Entity npc) {
+        Entity vehicle = npc.getVehicle();
+        if (vehicle != null) {
+            long pos = tag(vehicle, CHAIR_SEAT_TAG, Long.MIN_VALUE);
+            if (pos != Long.MIN_VALUE) return BlockPos.of(pos);
+        }
+        long pos = tag(npc, CHAIR_CUSTOMER_TAG, Long.MIN_VALUE);
+        return pos != Long.MIN_VALUE ? BlockPos.of(pos) : null;
+    }
+
     private static void start(ServerLevel world, Entity npc, Visit v) {
         ReviewData data = ReviewData.get(world);
+        // OTC seats the customer before registering the visit and tags the pairing with the
+        // chair block position.  Score that seat rather than the spawn point, so the value a
+        // customer receives is exactly what the atmosphere goggles preview for that seat.
+        BlockPos seat = chairSeat(npc);
+        if (seat == null) seat = npc.blockPosition();
+        v.decor = DecorScanner.capture(world, seat);
         if (!data.book.start(v)) return;
         data.setDirty();
         broadcast(world, npc, v, 0);
